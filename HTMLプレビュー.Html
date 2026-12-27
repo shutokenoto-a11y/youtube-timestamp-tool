@@ -1,0 +1,815 @@
+﻿
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTMLプレビューツール</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #f3f5f8;
+  color: #222;
+  font-family: system-ui, sans-serif;
+}
+
+.container {
+  max-width: 1400px;
+  margin: auto;
+}
+
+h1 { font-size: 25px; margin-bottom: 8px; }
+
+.description {
+  color: #666;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.panel {
+  background: white;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 8px #0000000d;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+button {
+  border: none;
+  padding: 10px 15px;
+  border-radius: 7px;
+  background: #e9edf3;
+  color: #333;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+button:hover { filter: brightness(.95); }
+
+button.primary {
+  background: #2563eb;
+  color: white;
+}
+
+button.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+button.active {
+  background: #2563eb;
+  color: white;
+}
+
+.tabs {
+  display: flex;
+  gap: 5px;
+  border-bottom: 1px solid #ddd;
+  margin-bottom: 12px;
+}
+
+.tabs button { border-radius: 7px 7px 0 0; }
+
+textarea {
+  width: 100%;
+  min-height: 360px;
+  resize: vertical;
+  padding: 15px;
+  border: 1px solid #ccd3dd;
+  border-radius: 8px;
+  background: #151a23;
+  color: #e5edf8;
+  font-family: Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 2;
+  outline: none;
+}
+
+textarea:focus { border-color: #2563eb; }
+
+.editor-info {
+  display: flex;
+  justify-content: space-between;
+  color: #888;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+.run-area {
+  text-align: center;
+  padding: 12px;
+}
+
+.run-area button {
+  font-size: 15px;
+  padding: 13px 28px;
+}
+
+.preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.preview-header h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.device-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preview-wrapper {
+  background: #e8edf3;
+  padding: 20px;
+  border-radius: 9px;
+  display: flex;
+  justify-content: center;
+  min-height: 500px;
+  overflow: auto;
+}
+
+iframe {
+  width: 100%;
+  height: 650px;
+  border: 1px solid #ccd3dd;
+  background: white;
+  border-radius: 5px;
+  transition: width .2s;
+}
+
+iframe.tablet {
+  width: 768px;
+  max-width: 100%;
+}
+
+iframe.mobile {
+  width: 375px;
+  max-width: 100%;
+}
+
+.output-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.status {
+  color: #16834b;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+/* ファイル読み込み */
+.file-drop {
+  border: 2px dashed #b9c6d8;
+  border-radius: 10px;
+  padding: 22px 15px;
+  text-align: center;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.file-drop:hover,
+.file-drop.dragover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.file-drop strong {
+  display: block;
+  margin: 8px 0;
+}
+
+.file-drop small {
+  color: #777;
+}
+
+.file-input {
+  display: none;
+}
+
+.load-status {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #16834b;
+}
+
+.footer {
+  text-align: center;
+  color: #999;
+  font-size: 12px;
+  margin: 25px 0;
+}
+
+@media(max-width:600px) {
+  body { padding: 10px; }
+  .panel { padding: 12px; }
+  textarea { min-height: 300px; font-size: 12px; }
+  .preview-wrapper { padding: 8px; }
+  iframe { height: 550px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>HTMLプレビューツール</h1>
+
+<div class="description">
+HTML・CSS・JavaScriptを編集して、ブラウザ上で実行結果を確認できます。
+</div>
+
+
+<div class="panel">
+
+<h3>ファイル読み込み</h3>
+
+<div class="file-drop" id="dropArea">
+  <span style="font-size:30px">📂</span>
+  <strong>ファイルを選択、またはここにドロップ</strong>
+  <small>対応形式：TXT / HTML / HTM</small>
+  <br><br>
+  <button type="button" class="primary" onclick="document.getElementById('fileInput').click()">
+    ファイルを選択
+  </button>
+</div>
+
+<input
+  type="file"
+  id="fileInput"
+  class="file-input"
+  accept=".txt,.html,.htm,text/plain,text/html"
+>
+
+<div class="load-status" id="loadStatus"></div>
+
+</div>
+
+
+<div class="panel">
+
+<div class="toolbar">
+<button class="danger" onclick="resetCode()">リセット</button>
+<button onclick="copyCurrent()">コードをコピー</button>
+</div>
+
+<div class="tabs">
+<button class="active" data-tab="html" onclick="changeTab('html')">HTML</button>
+<button data-tab="css" onclick="changeTab('css')">CSS</button>
+<button data-tab="js" onclick="changeTab('js')">JavaScript</button>
+</div>
+
+<textarea id="editor" spellcheck="false"></textarea>
+
+<div class="editor-info">
+<span id="language">HTML</span>
+<span id="charCount">0文字</span>
+</div>
+
+<div class="run-area">
+<button class="primary" onclick="updatePreview()">
+▶ プレビューを更新（実行）
+</button>
+</div>
+
+<div class="status" id="saveStatus">
+● 編集内容は自動保存されます
+</div>
+
+</div>
+
+
+<div class="panel">
+
+<div class="preview-header">
+<h2>ライブプレビュー</h2>
+
+<div class="device-buttons">
+<button class="active" onclick="setDevice('pc',this)">PCサイズ</button>
+<button onclick="setDevice('tablet',this)">タブレット</button>
+<button onclick="setDevice('mobile',this)">スマホ</button>
+</div>
+</div>
+
+<div class="preview-wrapper">
+<iframe
+id="preview"
+title="HTMLプレビュー"
+sandbox="allow-scripts allow-forms allow-modals allow-downloads">
+</iframe>
+</div>
+
+</div>
+
+
+<div class="panel">
+
+<h3>コード出力</h3>
+
+<div class="output-buttons">
+<button class="primary" onclick="copyAll()">
+現在の全コードをHTMLとしてコピーする
+</button>
+
+<button onclick="downloadFile('txt')">
+TXTファイルとしてダウンロード
+</button>
+
+<button onclick="downloadFile('html')">
+HTMLファイルとしてダウンロード
+</button>
+</div>
+
+</div>
+
+<div class="footer">
+HTML Preview Tool / Offline Edition
+</div>
+
+</div>
+
+
+<script>
+
+// 初期コード
+const defaults = {
+html: `<h1>Hello World!</h1>
+<p>HTMLプレビューツールへようこそ！</p>
+
+<button onclick="hello()">クリックしてみよう</button>
+
+<div id="result"></div>`,
+
+css: `body {
+  font-family: sans-serif;
+  padding: 25px;
+  color: #333;
+}
+
+h1 {
+  color: #2563eb;
+}
+
+button {
+  padding: 10px 20px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}`,
+
+js: `function hello() {
+  document.getElementById("result").textContent =
+    "JavaScriptが正常に動作しました！";
+}`
+};
+
+
+// 状態
+let codes = {
+  html: defaults.html,
+  css: defaults.css,
+  js: defaults.js
+};
+
+let currentTab = "html";
+
+const editor = document.getElementById("editor");
+const preview = document.getElementById("preview");
+
+
+// ========================
+// 自動保存
+// ========================
+
+function loadSaved() {
+  try {
+    const saved = localStorage.getItem("htmlPreviewTool");
+
+    if (saved) {
+      const data = JSON.parse(saved);
+
+      if (data && typeof data === "object") {
+        for (const key of ["html", "css", "js"]) {
+          if (typeof data[key] === "string") {
+            codes[key] = data[key];
+          }
+        }
+      }
+    }
+  } catch(e) {
+    console.warn("保存データを読み込めませんでした",e);
+  }
+}
+
+function saveCodes() {
+  try {
+    localStorage.setItem(
+      "htmlPreviewTool",
+      JSON.stringify(codes)
+    );
+
+    document.getElementById("saveStatus").textContent =
+      "● 保存しました";
+  } catch(e) {
+    document.getElementById("saveStatus").textContent =
+      "● 自動保存できませんでした";
+  }
+}
+
+
+// ========================
+// エディター
+// ========================
+
+function changeTab(tab) {
+
+  codes[currentTab] = editor.value;
+  currentTab = tab;
+
+  editor.value = codes[tab];
+
+  document.querySelectorAll(".tabs button").forEach(btn => {
+    btn.classList.toggle(
+      "active",
+      btn.dataset.tab === tab
+    );
+  });
+
+  document.getElementById("language").textContent =
+    tab === "js" ? "JavaScript" : tab.toUpperCase();
+
+  updateCount();
+}
+
+function updateCount() {
+  document.getElementById("charCount").textContent =
+    editor.value.length.toLocaleString() + "文字";
+}
+
+editor.addEventListener("input", () => {
+  codes[currentTab] = editor.value;
+  updateCount();
+  saveCodes();
+});
+
+function syncCodes() {
+  codes[currentTab] = editor.value;
+}
+
+
+// ========================
+// HTML生成
+// ========================
+
+function buildHTML() {
+
+  syncCodes();
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+${codes.css}
+</style>
+</head>
+<body>
+${codes.html}
+<script>
+${codes.js}
+<\/script>
+</body>
+</html>`;
+}
+
+
+// ========================
+// プレビュー
+// ========================
+
+function updatePreview() {
+
+  syncCodes();
+
+  preview.srcdoc = buildHTML();
+
+  saveCodes();
+}
+
+
+// ========================
+// 端末サイズ
+// ========================
+
+function setDevice(device, button) {
+
+  preview.className = "";
+
+  if (device === "tablet") {
+    preview.classList.add("tablet");
+  }
+
+  if (device === "mobile") {
+    preview.classList.add("mobile");
+  }
+
+  document.querySelectorAll(".device-buttons button")
+    .forEach(btn => btn.classList.remove("active"));
+
+  button.classList.add("active");
+}
+
+
+// ========================
+// コピー
+// ========================
+
+async function copyText(text) {
+
+  try {
+    await navigator.clipboard.writeText(text);
+    alert("コピーしました！");
+  } catch(e) {
+
+    const area = document.createElement("textarea");
+
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+
+    const success = document.execCommand("copy");
+
+    area.remove();
+
+    alert(success ? "コピーしました！" : "コピーできませんでした");
+  }
+}
+
+function copyCurrent() {
+  copyText(editor.value);
+}
+
+function copyAll() {
+  copyText(buildHTML());
+}
+
+
+// ========================
+// ダウンロード
+// ========================
+
+function downloadFile(type) {
+
+  const content = buildHTML();
+
+  const blob = new Blob(
+    [content],
+    {
+      type: type === "html"
+        ? "text/html;charset=utf-8"
+        : "text/plain;charset=utf-8"
+    }
+  );
+
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+
+  a.href = url;
+  a.download = type === "html"
+    ? "preview.html"
+    : "preview.txt";
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+
+
+// ========================
+// リセット
+// ========================
+
+function resetCode() {
+
+  if (!confirm("すべてのコードを初期状態に戻しますか？")) {
+    return;
+  }
+
+  codes = {
+    html: defaults.html,
+    css: defaults.css,
+    js: defaults.js
+  };
+
+  currentTab = "html";
+  editor.value = codes.html;
+
+  changeTab("html");
+
+  saveCodes();
+  updatePreview();
+}
+
+
+// ========================
+// ファイル読み込み
+// ========================
+
+const fileInput = document.getElementById("fileInput");
+const dropArea = document.getElementById("dropArea");
+const loadStatus = document.getElementById("loadStatus");
+
+fileInput.addEventListener("change", function() {
+
+  if (this.files.length > 0) {
+    readFile(this.files[0]);
+  }
+
+  this.value = "";
+
+});
+
+
+// ドラッグ＆ドロップ
+dropArea.addEventListener("dragover", function(e) {
+  e.preventDefault();
+  this.classList.add("dragover");
+});
+
+dropArea.addEventListener("dragleave", function() {
+  this.classList.remove("dragover");
+});
+
+dropArea.addEventListener("drop", function(e) {
+
+  e.preventDefault();
+  this.classList.remove("dragover");
+
+  const file = e.dataTransfer.files[0];
+
+  if (file) {
+    readFile(file);
+  }
+
+});
+
+
+// ファイル読み込み本体
+function readFile(file) {
+
+  const extension = file.name.split(".").pop().toLowerCase();
+
+  if (!["txt","html","htm"].includes(extension)) {
+    loadStatus.textContent =
+      "対応していないファイル形式です。";
+    loadStatus.style.color = "#c62828";
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = function() {
+
+    const content = reader.result;
+
+    try {
+
+      if (extension === "txt") {
+
+        // TXTはHTMLコードとして読み込む
+        codes.html = content;
+        codes.css = "";
+        codes.js = "";
+
+      } else {
+
+        // HTML解析
+        parseHTML(content);
+
+      }
+
+      currentTab = "html";
+      editor.value = codes.html;
+
+      changeTab("html");
+
+      saveCodes();
+      updatePreview();
+
+      loadStatus.textContent =
+        "✓ " + file.name + " を読み込みました！";
+
+      loadStatus.style.color = "#16834b";
+
+    } catch(e) {
+
+      loadStatus.textContent =
+        "読み込み中にエラーが発生しました：" + e.message;
+
+      loadStatus.style.color = "#c62828";
+
+    }
+
+  };
+
+  reader.onerror = function() {
+    loadStatus.textContent = "ファイルを読み込めませんでした。";
+    loadStatus.style.color = "#c62828";
+  };
+
+  reader.readAsText(file,"UTF-8");
+}
+
+
+// ========================
+// HTML解析
+// ========================
+
+function parseHTML(source) {
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(source,"text/html");
+
+  // CSSを抽出
+  const styles = Array.from(
+    doc.querySelectorAll("style")
+  );
+
+  codes.css = styles.map(el => el.textContent).join("\n\n");
+
+  // JavaScriptを抽出
+  const scripts = Array.from(
+    doc.querySelectorAll("script:not([src])")
+  );
+
+  codes.js = scripts.map(el => el.textContent).join("\n\n");
+
+  // styleとscriptを除去
+  // 外部CSS・外部JSの参照はHTML側に残す
+  doc.querySelectorAll("style, script:not([src])").forEach(el => {
+    el.remove();
+  });
+
+  // head内の情報を保持
+  const headContent = Array.from(doc.head.children)
+    .map(el => el.outerHTML)
+    .join("\n");
+
+  // bodyの内容
+  const bodyContent = doc.body.innerHTML;
+
+  // head情報もHTML側に保持する
+  codes.html =
+    "<!-- 元HTMLのhead情報 -->\n" +
+    headContent +
+    "\n\n<!-- body内容 -->\n" +
+    bodyContent;
+
+}
+
+
+// ========================
+// 初期化
+// ========================
+
+loadSaved();
+
+editor.value = codes.html;
+
+updateCount();
+updatePreview();
+
+</script>
+
+</body>
+</html>

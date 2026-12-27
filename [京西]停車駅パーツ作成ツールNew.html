@@ -1,0 +1,583 @@
+﻿
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>停車駅パーツ作成ツール</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:18px;background:#f3f5f7;color:#20252b;
+  font-family:system-ui,sans-serif
+}
+main{max-width:1100px;margin:auto}
+section{
+  background:white;border:1px solid #d7dde3;border-radius:10px;
+  padding:16px;margin-bottom:14px
+}
+h1{font-size:1.35rem}
+h2{font-size:1.05rem;margin-top:0}
+textarea{
+  width:100%;min-height:180px;font:14px monospace;padding:10px
+}
+input,button{font:inherit;padding:7px}
+input[type=text]{max-width:180px}
+input[type=file]{max-width:100%}
+input[type=range]{width:min(420px,100%);padding:0}
+button{cursor:pointer}
+.row{
+  display:flex;gap:12px;flex-wrap:wrap;
+  align-items:center;margin-bottom:10px
+}
+.color-item{
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding:8px;border:1px solid #d7dde3;border-radius:8px
+}
+.color-item input[type=text]{width:110px;font-family:monospace}
+#kindColors{
+  display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
+}
+#previewWrap{
+  overflow:auto;border:1px solid #ddd;background:white
+}
+#preview{display:block;max-width:none}
+.small{font-size:.88rem;color:#66717c}
+#spacingValue{font-weight:bold;min-width:4em}
+</style>
+</head>
+<body>
+<main>
+<h1>停車駅パーツ作成ツール</h1>
+<p class="small">
+元SVGの駅パーツを基準に、駅名・英名・駅番号・停車丸を生成します。
+オフラインで動作します。
+</p>
+
+<section>
+<h2>1. 駅データ（CSV）</h2>
+<p class="small">
+1行目は見出し。最初の4列は「駅名,英名,駅番号上段,駅番号下段」、
+5列目以降は種別名にします。停車は1、通過は0。
+種別の列数は自由です。
+</p>
+
+<div class="row">
+<label for="csvFile">CSVファイルを読み込む：</label>
+<input id="csvFile" type="file" accept=".csv,text/csv">
+</div>
+
+<textarea id="csv" spellcheck="false">駅名,英名,駅番号上段,駅番号下段,普通,快速,特急
+明石,Akashi,WM,01,1,1,1
+朝霧ヶ丘,Asagiri-gaoka,WM,02,1,1,0
+大津和,Otsuwa,WM,03,1,0,1
+舞子,Maiko,WM,04,1,1,1</textarea>
+
+<div class="row">
+<button id="render">プレビュー更新</button>
+<button id="download">SVGダウンロード</button>
+</div>
+<div id="status" class="small"></div>
+</section>
+
+<section>
+<h2>2. 色の設定</h2>
+<p class="small">
+種別名はCSVの見出しから自動取得します。色はカラーコードで直接入力できます。
+</p>
+
+<div id="kindColors"></div>
+
+<div class="row">
+<label>
+駅番号背景
+<input id="badgeColor" type="text" value="#8c6450"
+       maxlength="7" spellcheck="false">
+</label>
+<label>
+駅名・英名
+<input id="textColor" type="text" value="#333333"
+       maxlength="7" spellcheck="false">
+</label>
+</div>
+
+<button id="applyColors">色を反映</button>
+</section>
+
+<section>
+<h2>3. 駅間隔</h2>
+<div class="row">
+<input id="spacing" type="range" min="30" max="150"
+       step="1" value="42">
+<span id="spacingValue">42 px</span>
+</div>
+<p class="small">
+スライダーを動かすと駅間隔が変わります。
+</p>
+</section>
+
+<section>
+<h2>4. プレビュー</h2>
+<div id="previewWrap">
+<svg id="preview" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+</section>
+</main>
+
+<script>
+"use strict";
+
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+
+/*
+ * 種別ごとの色。
+ * CSV見出しから種別名を取得し、未設定なら初期色を割り当てる。
+ */
+const DEFAULT_COLORS = [
+  "#1e50a2",
+  "#d10000",
+  "#008000",
+  "#e6a000",
+  "#8c52a1",
+  "#008c95",
+  "#e56b28",
+  "#555555"
+];
+
+const kindColorMap = new Map();
+
+let COLORS = {
+  badge: "#8c6450",
+  text: "#333333"
+};
+
+let svgText = "";
+
+const BASE_TRANSFORM =
+  "matrix(0.9999999999999999, 0, 0, 0.9999999999999999, -171.5719789037849, -186.64831890628327)";
+
+const ROW_GAP = 26.749;
+
+/* 元SVGの停車丸の形状 */
+const CIRCLE_OUTER =
+  "M 224.6142 316.8329 C 224.6142 321.1049 221.1512 324.5669 216.8802 324.5669 C 212.6102 324.5669 209.1482 321.1049 209.1482 316.8329 C 209.1482 312.5619 212.6102 309.0999 216.8802 309.0999 C 221.1512 309.0999 224.6142 312.5619 224.6142 316.8329";
+
+const CIRCLE_INNER =
+  "M 220.8652 316.8329 C 220.8652 319.0339 219.0812 320.8179 216.8802 320.8179 C 214.6812 320.8179 212.8962 319.0339 212.8962 316.8329 C 212.8962 314.6339 214.6812 312.8489 216.8802 312.8489 C 219.0812 312.8489 220.8652 314.6339 220.8652 316.8329";
+
+function el(tag, attrs = {}, text = null) {
+  const node = document.createElementNS(NS, tag);
+
+  for (const [key, value] of Object.entries(attrs)) {
+    node.setAttribute(key, String(value));
+  }
+
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+/* CSV解析：引用符・引用符内カンマに対応 */
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, "");
+
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += c;
+      }
+    } else if (c === '"' && field === "") {
+      quoted = true;
+    } else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else if (c !== "\r") {
+      field += c;
+    }
+  }
+
+  row.push(field);
+
+  if (row.some(v => v.trim() !== "")) {
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+function isStop(value) {
+  return [
+    "1", "○", "〇", "●", "true", "停車", "stop"
+  ].includes(String(value ?? "").trim().toLowerCase());
+}
+
+function validColor(value) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(value).trim());
+}
+
+/* CSV見出しから種別一覧を取得 */
+function getKindNames(rows) {
+  if (!rows.length) return [];
+  return rows[0].slice(4).map(v => v.trim());
+}
+
+/* 新しい種別には初期色を割り当てる */
+function ensureKindColors(kinds) {
+  kinds.forEach((kind, i) => {
+    if (!kindColorMap.has(kind)) {
+      kindColorMap.set(
+        kind,
+        DEFAULT_COLORS[i % DEFAULT_COLORS.length]
+      );
+    }
+  });
+}
+
+/* カラーコード入力欄を生成 */
+function renderColorInputs(kinds) {
+  ensureKindColors(kinds);
+
+  const wrap = $("kindColors");
+  wrap.replaceChildren();
+
+  kinds.forEach(kind => {
+    const item = document.createElement("div");
+    item.className = "color-item";
+
+    const label = document.createElement("label");
+    label.textContent = kind + "：";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = kindColorMap.get(kind);
+    input.maxLength = 7;
+    input.spellcheck = false;
+    input.setAttribute("aria-label", kind + "のカラーコード");
+
+    input.addEventListener("change", () => {
+      const value = input.value.trim();
+
+      if (!validColor(value)) {
+        $("status").textContent =
+          `色の形式が正しくありません（${kind}）。例：#1e50a2`;
+        input.value = kindColorMap.get(kind);
+        return;
+      }
+
+      kindColorMap.set(kind, value);
+      input.value = value.toLowerCase();
+    });
+
+    item.appendChild(label);
+    item.appendChild(input);
+    wrap.appendChild(item);
+  });
+}
+
+/* 駅名：元SVGの縦書き座標を使用 */
+function addJapaneseName(parent, name) {
+  const jp = el("text", {
+    x: "204.0942",
+    y: "405.3099",
+    fill: COLORS.text,
+    "font-family": "Noto Sans JP",
+    "font-size": "16.782",
+    "font-weight": "631",
+    style: "white-space:pre"
+  });
+
+  Array.from(name || "").forEach((ch, i) => {
+    if (i === 0) {
+      jp.appendChild(document.createTextNode(ch));
+    } else {
+      jp.appendChild(el("tspan", {
+        x: "204.0942",
+        dy: "1em"
+      }, ch));
+    }
+  });
+
+  parent.appendChild(jp);
+}
+
+/* 英名：元SVGの回転・座標を維持 */
+function addEnglishName(parent, name) {
+  if (!name) return;
+
+  parent.appendChild(el("text", {
+    x: "229.895",
+    y: "391.789",
+    transform:
+      "matrix(0, 1, -1, 0, 615.20631, 162.008197)",
+    fill: COLORS.text,
+    "font-family": "Arial, sans-serif",
+    "font-size": "9.7",
+    "stroke-width": "0.753",
+    style: "white-space:pre;font-size:9.7px"
+  }, name));
+}
+
+/* 駅番号背景と上下の番号 */
+function addStationNumber(parent, station) {
+  parent.appendChild(el("rect", {
+    x: "202.6082",
+    y: "353.8039",
+    width: "29.643",
+    height: "29.643",
+    fill: COLORS.badge
+  }));
+
+  parent.appendChild(el("text", {
+    x: "217.4302",
+    y: "360.7229",
+    "text-anchor": "middle",
+    "dominant-baseline": "middle",
+    "font-family": "Anton, Impact, Helvetica, Arial, sans-serif",
+    "font-size": "10.4",
+    "font-weight": "900",
+    fill: "#ffffff",
+    style: "white-space:pre"
+  }, station.codeTop));
+
+  parent.appendChild(el("text", {
+    x: "217.4302",
+    y: "374.6649",
+    "text-anchor": "middle",
+    "dominant-baseline": "middle",
+    "font-family": "Anton, Impact, Helvetica, Arial, sans-serif",
+    "font-size": "17.2",
+    "font-weight": "900",
+    fill: "#ffffff",
+    style: "white-space:pre"
+  }, station.codeBottom));
+}
+
+/* 元SVGの丸を同じ形状のまま、指定位置へ配置 */
+function addStopCircle(parent, color, offsetY) {
+  const group = el("g", {
+    transform: `translate(0,${offsetY})`
+  });
+
+  group.appendChild(el("path", {
+    d: CIRCLE_OUTER,
+    fill: color,
+    "stroke-width": 1
+  }));
+
+  group.appendChild(el("path", {
+    d: CIRCLE_INNER,
+    fill: "#ffffff",
+    "stroke-width": 1
+  }));
+
+  parent.appendChild(group);
+}
+
+/*
+ * 1駅を生成。
+ * 内部の座標は変更せず、外側translateで駅全体を移動。
+ * 種別が3つ以上なら、丸を上方向へ追加して重なりを避ける。
+ */
+function addStation(parent, station, index, spacing, kindCount) {
+  const outer = el("g", {
+    id: "station-" + (index + 1),
+    transform: `translate(${index * spacing},0)`
+  });
+
+  const inner = el("g", {
+    id: "group-" + (index + 1),
+    transform: BASE_TRANSFORM
+  });
+
+  const extraRows = Math.max(0, kindCount - 2);
+  const firstY = -extraRows * ROW_GAP;
+
+  station.kinds.forEach((kind, kindIndex) => {
+    if (!kind.stop) return;
+
+    const offsetY = firstY + kindIndex * ROW_GAP;
+    const color = kindColorMap.get(kind.name) || "#1e50a2";
+
+    addStopCircle(inner, color, offsetY);
+  });
+
+  addJapaneseName(inner, station.name);
+  addEnglishName(inner, station.en);
+  addStationNumber(inner, station);
+
+  outer.appendChild(inner);
+  parent.appendChild(outer);
+}
+
+function render() {
+  try {
+    const rows = parseCSV($("csv").value);
+
+    if (rows.length < 2) {
+      throw new Error("駅データがありません。");
+    }
+
+    const headers = rows[0].map(v => v.trim());
+
+    if (headers.length < 4) {
+      throw new Error("CSVには少なくとも4列必要です。");
+    }
+
+    const kindNames = getKindNames(rows);
+
+    renderColorInputs(kindNames);
+
+    const data = rows.slice(1).filter(
+      r => r.some(v => v.trim() !== "")
+    );
+
+    const stations = data.map(r => ({
+      name: r[0] || "",
+      en: r[1] || "",
+      codeTop: r[2] || "",
+      codeBottom: r[3] || "",
+      kinds: kindNames.map((name, i) => ({
+        name,
+        stop: isStop(r[i + 4])
+      }))
+    }));
+
+    const spacing = Math.max(
+      30,
+      Number($("spacing").value) || 42
+    );
+
+    const svg = $("preview");
+    svg.replaceChildren();
+
+    const width = Math.max(
+      75,
+      (stations.length - 1) * spacing + 75
+    );
+
+    /*
+     * 追加の停車丸は上方向へ配置されるため、
+     * 必要な分だけ表示範囲を上に広げる。
+     */
+    const extraRows = Math.max(0, kindNames.length - 2);
+    const minY = Math.min(0, 122.45 - extraRows * ROW_GAP);
+    const maxY = 235;
+    const height = maxY - minY;
+
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", `0 ${minY} ${width} ${height}`);
+
+    stations.forEach((station, i) => {
+      addStation(
+        svg,
+        station,
+        i,
+        spacing,
+        kindNames.length
+      );
+    });
+
+    svgText =
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      new XMLSerializer().serializeToString(svg);
+
+    $("status").textContent =
+      `${stations.length}駅・${kindNames.length}種別を表示しました。`;
+
+  } catch (error) {
+    $("status").textContent = "エラー：" + error.message;
+  }
+}
+
+/* 色コードを検証してから反映 */
+function applyColors() {
+  const badge = $("badgeColor").value.trim();
+  const text = $("textColor").value.trim();
+
+  if (!validColor(badge) || !validColor(text)) {
+    $("status").textContent =
+      "色は #1e50a2 のような6桁のカラーコードで入力してください。";
+    return;
+  }
+
+  COLORS.badge = badge;
+  COLORS.text = text;
+
+  render();
+}
+
+/* CSVファイル読み込み */
+$("csvFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    $("csv").value = text;
+    render();
+
+    $("status").textContent =
+      `${file.name} を読み込みました。`;
+
+  } catch (error) {
+    $("status").textContent =
+      "ファイルの読み込みに失敗しました：" + error.message;
+  }
+});
+
+/* スライダー：動かすと即時反映 */
+$("spacing").addEventListener("input", () => {
+  $("spacingValue").textContent = $("spacing").value + " px";
+  render();
+});
+
+$("render").addEventListener("click", render);
+$("applyColors").addEventListener("click", applyColors);
+
+/* SVGダウンロード */
+$("download").addEventListener("click", () => {
+  render();
+  if (!svgText) return;
+
+  const blob = new Blob([svgText], {
+    type: "image/svg+xml;charset=utf-8"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+
+  a.href = url;
+  a.download = "station-parts.svg";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+/* 初期表示 */
+$("spacingValue").textContent = $("spacing").value + " px";
+render();
+</script>
+</body>
+</html>

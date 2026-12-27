@@ -1,0 +1,1569 @@
+﻿
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>駅別SVG一覧ジェネレーター Ver.3</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: #f3f5f8;
+    color: #20242b;
+  }
+  h1 { font-size: 1.45rem; margin-top: 0; }
+  h2 { font-size: 1.08rem; margin: 0 0 12px; }
+  p { line-height: 1.65; }
+  .panel {
+    background: #fff;
+    border: 1px solid #d9dee7;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 0 0 16px;
+  }
+  label {
+    display: block;
+    font-weight: 650;
+    margin: 12px 0 5px;
+  }
+  textarea, input[type="text"], input[type="number"], select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #bbc4d1;
+    border-radius: 7px;
+    font: inherit;
+    background: #fff;
+    color: #20242b;
+  }
+  textarea {
+    min-height: 150px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 13px;
+    tab-size: 2;
+  }
+  #template { min-height: 270px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  button {
+    padding: 10px 15px;
+    border: 0;
+    border-radius: 8px;
+    background: #175bd6;
+    color: #fff;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  button.secondary { background: #465264; }
+  button.green { background: #067647; }
+  button:hover { filter: brightness(.94); }
+  #status {
+    white-space: pre-wrap;
+    line-height: 1.6;
+    margin-top: 12px;
+  }
+  #previewWrap {
+    overflow: auto;
+    background-color: #e7ebf1;
+    background-image:
+      linear-gradient(45deg, #dce1e9 25%, transparent 25%),
+      linear-gradient(-45deg, #dce1e9 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #dce1e9 75%),
+      linear-gradient(-45deg, transparent 75%, #dce1e9 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    padding: 12px;
+    border-radius: 8px;
+    min-height: 100px;
+  }
+  #preview svg {
+    display: block;
+    max-width: none;
+    height: auto;
+  }
+  .hint { font-size: .9rem; color: #515c6d; }
+  .error { color: #b42318; }
+  .success { color: #067647; }
+  .file-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin: 10px 0;
+  }
+  .file-row input[type="file"] {
+    max-width: 100%;
+    font: inherit;
+  }
+  .slider-control {
+    border: 1px solid #e0e5ed;
+    border-radius: 9px;
+    padding: 10px;
+  }
+  .slider-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .slider-heading label { margin: 0; }
+  .slider-value {
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  input[type="range"] {
+    display: block;
+    width: 100%;
+    margin: 10px 0 4px;
+    accent-color: #175bd6;
+    cursor: pointer;
+  }
+  .range-limits {
+    display: flex;
+    justify-content: space-between;
+    color: #687386;
+    font-size: .78rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>駅別SVG一覧ジェネレーター Ver.3</h1>
+<p class="hint">
+  CSVと駅テンプレートから、複数駅を横並びにしたSVGを生成します。
+  駅データ・描画設定のCSV保存、設定CSVからの復元、途中経過の保存・復元に対応しています。
+  駅リンク列にURLを指定すると、駅全体をリンク化できます。
+</p>
+
+<section class="panel">
+  <h2>0. 保存・読み込み</h2>
+  <p class="hint">
+    作業途中の状態はJSON形式で保存できます。
+    駅データと描画設定をまとめてCSV形式でも保存できます。
+    設定一式CSVを読み込むと、駅データだけでなく描画設定も復元されます。
+  </p>
+
+  <div class="buttons">
+    <button id="saveProgress" class="green">途中経過を保存</button>
+    <button id="loadProgress" class="secondary">途中経過を読み込む</button>
+    <button id="saveAllCsv" class="green">設定一式をCSV保存</button>
+    <button id="downloadCsvTemplate" class="secondary">CSVテンプレートDL</button>
+  </div>
+
+  <input id="progressFile" type="file" accept=".json,application/json" hidden>
+  <p id="saveStatus" class="hint">保存ファイル未選択</p>
+</section>
+
+<section class="panel">
+  <h2>1. 駅データ（CSV）</h2>
+  <p class="hint">
+    CSVをファイルから読み込むことも、直接貼り付けることもできます。
+    1行目は列名、カンマ区切りです。
+    設定一式CSVを読み込んだ場合は、描画設定も自動的に復元されます。
+    リンク列は「駅リンク」「リンク」「URL」などの列名で指定できます。
+    http:// または https:// で始まるURLのみリンクとして扱います。
+  </p>
+
+  <label for="csvFile">CSVファイルを読み込む</label>
+  <div class="file-row">
+    <input id="csvFile" type="file" accept=".csv,text/csv">
+  </div>
+  <p id="fileStatus" class="hint">ファイル未選択</p>
+
+  <label for="csv">CSVデータ</label>
+  <textarea id="csv" spellcheck="false">駅名,英名,駅番号上段,駅番号下段,駅番号背景色,文字色,普通,快速,特急,駅リンク
+星谷中央,Hoshiya-Centre,H-01,,#f39800,#ffffff,1,1,1,
+星谷東,Hoshiya-Higashi,H-02,,#f39800,#ffffff,1,1,,
+星谷南,Hoshiya-Minami,H-03,,#f39800,#ffffff,1,,,</textarea>
+</section>
+
+<section class="panel">
+  <h2>2. 駅テンプレートSVG</h2>
+  <p class="hint">
+    元SVGを貼り付けてください。駅名・英名などの値は
+    {{駅名}}、{{英名}}、{{駅番号上段}}、{{駅番号下段}}、
+    {{駅番号背景色}}、{{文字色}} で指定できます。
+    駅名要素に data-station-name="true" を付けると、
+    駅名を1文字ずつ縦に配置します。
+  </p>
+
+  <label for="template">テンプレート</label>
+  <textarea id="template" spellcheck="false"><?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="19.972 106.961 29.9592 98.2583"
+     width="29.9592" height="98.2583">
+  <g transform="matrix(0.9207460284233094,0,0,0.9207460284233094,1.582855015673772,16.26198608171171)">
+    <rect x="19.972" y="98.506" width="32.538" height="16.909"
+          fill="{{駅番号背景色}}" rx="1.377" ry="1.377"/>
+    <rect x="23.397" y="102.027" width="25.561" height="9.868"
+          fill="rgba(255,255,255,0.882)" rx="2.046" ry="2.046"/>
+    <rect x="23.46" y="116.728" width="25.561" height="9.868"
+          fill="{{駅番号背景色}}" rx="2.046" ry="2.046"/>
+    <text fill="{{文字色}}" font-family="Jost,sans-serif"
+          font-size="8.8" font-weight="848"
+          x="24.269" y="125.09"
+          transform="matrix(0.84295,0,0,0.888277,7.297633,13.204964)">{{駅番号上段}}</text>
+    <text data-station-name="true" fill="{{文字色}}"
+          font-family="'Afacad Flux',sans-serif"
+          font-size="28" font-weight="534"
+          transform="matrix(0.64108,0,0,0.64108,13.321141,55.558782)"
+          x="32.46" y="139.774">{{駅名}}</text>
+    <text fill="{{文字色}}" font-family="'Afacad Flux',sans-serif"
+          font-size="11.5" font-weight="657"
+          transform="matrix(0,1,-1,0,98.035631,-81.03729)"
+          x="10.436" y="54.842">{{英名}}</text>
+  </g>
+</svg></textarea>
+
+  <p class="hint">
+    元テンプレートの座標・transformを維持して使用します。
+    駅番号下段のテキスト要素が必要な場合は、テンプレートに追加してください。
+  </p>
+</section>
+
+<section class="panel">
+  <h2>3. 停車マーカー設定</h2>
+  <p class="hint">
+    1行につき「CSVの列名,色」の形式で指定します。
+    上から順番に駅の上へ縦積みします。
+  </p>
+
+  <label for="markers">マーカー設定</label>
+  <textarea id="markers" spellcheck="false">普通,#0000ff
+快速,#c80726
+特急,#008000</textarea>
+
+  <div class="grid">
+    <div class="slider-control">
+      <div class="slider-heading">
+        <label for="radius">マーカー半径</label>
+        <output class="slider-value" id="radiusValue">3.75</output>
+      </div>
+      <input id="radius" type="range" min="1" max="15" step="0.25" value="3.75">
+      <div class="range-limits"><span>1</span><span>15</span></div>
+    </div>
+
+    <div class="slider-control">
+      <div class="slider-heading">
+        <label for="markerGap">マーカー間隔</label>
+        <output class="slider-value" id="markerGapValue">2</output>
+      </div>
+      <input id="markerGap" type="range" min="0" max="20" step="0.5" value="2">
+      <div class="range-limits"><span>0</span><span>20</span></div>
+    </div>
+
+    <div class="slider-control">
+      <div class="slider-heading">
+        <label for="markerPadding">上側余白</label>
+        <output class="slider-value" id="markerPaddingValue">6</output>
+      </div>
+      <input id="markerPadding" type="range" min="0" max="30" step="1" value="6">
+      <div class="range-limits"><span>0</span><span>30</span></div>
+    </div>
+
+    <div class="slider-control">
+      <div class="slider-heading">
+        <label for="innerRadius">内側円の半径</label>
+        <output class="slider-value" id="innerRadiusValue">1.75</output>
+      </div>
+      <input id="innerRadius" type="range" min="0" max="10" step="0.25" value="1.75">
+      <div class="range-limits"><span>0</span><span>10</span></div>
+    </div>
+
+    <div class="slider-control">
+      <div class="slider-heading">
+        <label for="stationGap">駅間隔</label>
+        <output class="slider-value" id="stationGapValue">12</output>
+      </div>
+      <input id="stationGap" type="range" min="0" max="80" step="1" value="12">
+      <div class="range-limits"><span>0</span><span>80</span></div>
+    </div>
+
+    <div class="slider-control">
+      <div class="slider-heading">
+        <label for="scale">出力倍率</label>
+        <output class="slider-value" id="scaleValue">1</output>
+      </div>
+      <input id="scale" type="range" min="0.1" max="3" step="0.1" value="1">
+      <div class="range-limits"><span>0.1</span><span>3</span></div>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:12px">
+    <div>
+      <label for="innerColor">内側円の色</label>
+      <input id="innerColor" type="text" value="#ffffff">
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>4. 出力設定</h2>
+  <label for="background">背景色</label>
+  <input id="background" type="text" value="#000000">
+  <p class="hint">背景色に transparent と入力すると背景を透明にします。</p>
+
+  <div class="buttons">
+    <button id="generate">生成・プレビュー</button>
+    <button id="download" class="secondary">SVGをダウンロード</button>
+    <button id="sample" class="secondary">サンプルに戻す</button>
+  </div>
+  <div id="status" role="status"></div>
+</section>
+
+<section class="panel">
+  <h2>5. プレビュー</h2>
+  <div id="previewWrap">
+    <div id="preview"></div>
+  </div>
+</section>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+let latestSvgText = "";
+
+const sampleCsv = `駅名,英名,駅番号上段,駅番号下段,駅番号背景色,文字色,普通,快速,特急,駅リンク
+星谷中央,Hoshiya-Centre,H-01,,#f39800,#ffffff,1,1,1,
+星谷東,Hoshiya-Higashi,H-02,,#f39800,#ffffff,1,1,,
+星谷南,Hoshiya-Minami,H-03,,#f39800,#ffffff,1,,,`;
+
+const sampleTemplate = $('template').value;
+const sampleMarkers = $('markers').value;
+
+const settingIds = [
+  'radius',
+  'markerGap',
+  'markerPadding',
+  'innerRadius',
+  'stationGap',
+  'scale',
+  'innerColor',
+  'background'
+];
+
+function setStatus(message, isError = false) {
+  $('status').textContent = message;
+  $('status').className = isError ? 'error' : 'success';
+}
+
+function formatNumber(value) {
+  return String(Number(value));
+}
+
+function updateSliderOutput(id) {
+  $(id + 'Value').textContent = formatNumber($(id).value);
+}
+
+function setupSliders() {
+  ['radius', 'markerGap', 'markerPadding', 'innerRadius', 'stationGap', 'scale']
+    .forEach(id => {
+      updateSliderOutput(id);
+      $(id).addEventListener('input', () => {
+        updateSliderOutput(id);
+      });
+    });
+}
+
+function setupSliderValues() {
+  ['radius', 'markerGap', 'markerPadding', 'innerRadius', 'stationGap', 'scale']
+    .forEach(updateSliderOutput);
+}
+
+/*
+ * CSVをレコード単位で解析する。
+ * ダブルクォーテーション内のカンマ・改行・""に対応。
+ */
+function parseCsvRecords(text) {
+  text = String(text ?? '').replace(/^\uFEFF/, '');
+
+  const records = [];
+  let record = [];
+  let field = '';
+  let quoted = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"' && field === '') {
+      quoted = true;
+    } else if (ch === ',') {
+      record.push(field);
+      field = '';
+    } else if (ch === '\r' || ch === '\n') {
+      record.push(field);
+      records.push(record);
+      record = [];
+      field = '';
+
+      if (ch === '\r' && text[i + 1] === '\n') {
+        i++;
+      }
+    } else {
+      field += ch;
+    }
+  }
+
+  if (quoted) {
+    throw new Error('CSVのダブルクォーテーションが閉じられていません。');
+  }
+
+  if (field !== '' || record.length > 0) {
+    record.push(field);
+    records.push(record);
+  }
+
+  return records;
+}
+
+/* 空行を除外 */
+function removeEmptyRecords(records) {
+  return records.filter(record =>
+    record.some(value => String(value).trim() !== '')
+  );
+}
+
+/* CSVを文字列化 */
+function escapeCsv(value) {
+  const text = String(value ?? '');
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function makeCsv(rows) {
+  return rows.map(row => row.map(escapeCsv).join(',')).join('\r\n');
+}
+
+/* 通常の駅データCSVを解析 */
+function parseCsv(text) {
+  const records = removeEmptyRecords(parseCsvRecords(text));
+
+  if (records.length < 2) {
+    throw new Error('CSVには見出し行と1駅以上のデータが必要です。');
+  }
+
+  const headers = records[0].map(value => value.trim());
+
+  if (headers.some(h => !h)) {
+    throw new Error('CSVの列名に空欄があります。');
+  }
+
+  if (new Set(headers).size !== headers.length) {
+    throw new Error('CSVに重複した列名があります。');
+  }
+
+  const rows = records.slice(1).map((values, index) => {
+    if (values.length > headers.length) {
+      throw new Error(`${index + 2}行目：列数が見出し行より多いです。`);
+    }
+
+    const row = {};
+    headers.forEach((header, i) => {
+      row[header] = values[i] ?? '';
+    });
+    return row;
+  });
+
+  if (rows.some(row => !String(row['駅名'] ?? '').trim())) {
+    throw new Error('駅名が空欄の行があります。');
+  }
+
+  return { headers, rows };
+}
+
+/*
+ * 設定一式CSVの読み込み
+ *
+ * 新形式：
+ * [駅データ] の後に通常のCSVレコードを格納。
+ * SVGテンプレートは1つのセルにまとめて格納。
+ *
+ * 旧Ver.3形式：
+ * 各CSV行を1セルに格納していた形式にも対応。
+ */
+function parseProjectCsv(text) {
+  const records = parseCsvRecords(text);
+
+  const firstCell = String(records[0]?.[0] ?? '').trim();
+
+  if (!firstCell.includes('駅別SVGメーカー設定CSV')) {
+    return null;
+  }
+
+  const sections = {};
+
+  for (let i = 0; i < records.length; i++) {
+    const name = String(records[i][0] ?? '').trim();
+
+    if (name.startsWith('[') && name.endsWith(']')) {
+      const sectionName = name.slice(1, -1);
+      sections[sectionName] = [];
+
+      for (let j = i + 1; j < records.length; j++) {
+        const nextName = String(records[j][0] ?? '').trim();
+
+        if (nextName.startsWith('[') && nextName.endsWith(']')) {
+          break;
+        }
+
+        sections[sectionName].push(records[j]);
+      }
+    }
+  }
+
+  if (!sections['駅データ']) {
+    throw new Error('設定CSVに駅データのセクションがありません。');
+  }
+
+  const stationRecords = sections['駅データ'];
+
+  let stationCsv;
+
+  /*
+   * 旧形式では駅データの各行が1セルに入っている。
+   * 新形式では複数列のレコードになっている。
+   */
+  const isOldStationFormat = stationRecords.every(record =>
+    record.length <= 1
+  );
+
+  if (isOldStationFormat) {
+    stationCsv = stationRecords
+      .map(record => record[0] ?? '')
+      .join('\n');
+  } else {
+    stationCsv = makeCsv(removeEmptyRecords(stationRecords));
+  }
+
+  const parsedStation = parseCsv(stationCsv);
+
+  /* マーカー設定 */
+  let markers = $('markers').value;
+
+  if (sections['マーカー設定']) {
+    markers = sections['マーカー設定']
+      .map(record => record[0] ?? '')
+      .join('\n');
+  }
+
+  /* 描画設定 */
+  const settings = {};
+
+  if (sections['描画設定']) {
+    sections['描画設定'].forEach(record => {
+      const key = String(record[0] ?? '').trim();
+      const value = record[1] ?? '';
+
+      if (settingIds.includes(key)) {
+        settings[key] = value;
+      }
+    });
+  }
+
+  /* SVGテンプレート */
+  let template = $('template').value;
+
+  if (sections['駅テンプレートSVG']) {
+    const templateRecords = sections['駅テンプレートSVG'];
+
+    if (templateRecords.length === 1) {
+      template = templateRecords[0][0] ?? '';
+    } else {
+      template = templateRecords
+        .map(record => record[0] ?? '')
+        .join('\n');
+    }
+  }
+
+  return {
+    csv: stationCsv,
+    markers,
+    template,
+    settings,
+    stationCount: parsedStation.rows.length
+  };
+}
+
+function parseDelimitedLine(line, delimiter = ',') {
+  const result = [];
+  let current = '';
+  let quoted = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (ch === delimiter && !quoted) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+
+  result.push(current.trim());
+  return result;
+}
+
+function parseMarkerSettings(text) {
+  return text.split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map((line, i) => {
+      const parts = parseDelimitedLine(line);
+
+      if (!parts[0] || !parts[1]) {
+        throw new Error(
+          `マーカー設定 ${i + 1}行目は「列名,色」で指定してください。`
+        );
+      }
+
+      return {
+        column: parts[0],
+        color: parts[1]
+      };
+    });
+}
+
+function numberInput(id, fallback, min = 0) {
+  const value = Number($(id).value);
+
+  if (!Number.isFinite(value) || value < min) {
+    return fallback;
+  }
+
+  return value;
+}
+
+/*
+ * 駅リンク列を自動検出する。
+ *
+ * 対応する列名：
+ * 駅リンク、リンク、駅URL、URL、Link、Station Link、Station URL
+ *
+ * 列名の前後の空白・大文字小文字は無視する。
+ */
+function findStationLinkColumn(headers) {
+  const normalizedHeaders = headers.map(header =>
+    String(header ?? '').trim().toLowerCase()
+  );
+
+  const candidates = [
+    '駅リンク',
+    '駅url',
+    'リンク',
+    'station link',
+    'station url',
+    'url',
+    'link'
+  ];
+
+  for (const candidate of candidates) {
+    const index = normalizedHeaders.indexOf(candidate);
+
+    if (index !== -1) {
+      return headers[index];
+    }
+  }
+
+  return null;
+}
+
+/*
+ * 駅リンクの値を検証する。
+ *
+ * http:// または https:// で始まるURLのみ有効。
+ * 空欄、URL以外の文字列、不正なURLはリンク化しない。
+ */
+function getValidStationLink(row, linkColumn) {
+  if (!linkColumn) {
+    return null;
+  }
+
+  const value = String(row[linkColumn] ?? '').trim();
+
+  if (!/^https?:\/\/\S+$/i.test(value)) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value);
+
+    if (
+      url.protocol !== 'http:' &&
+      url.protocol !== 'https:'
+    ) {
+      return null;
+    }
+
+    return url.href;
+
+  } catch {
+    return null;
+  }
+}
+
+function replacePlaceholders(root, row) {
+  const values = {
+    '{{駅名}}': row['駅名'] ?? '',
+    '{{英名}}': row['英名'] ?? '',
+    '{{駅番号上段}}': row['駅番号上段'] ?? '',
+    '{{駅番号下段}}': row['駅番号下段'] ?? '',
+    '{{駅番号背景色}}': row['駅番号背景色'] || '#f39800',
+    '{{文字色}}': row['文字色'] || '#ffffff'
+  };
+
+  const walker = root.ownerDocument.createTreeWalker(
+    root,
+    NodeFilter.SHOW_TEXT
+  );
+
+  const textNodes = [];
+
+  while (walker.nextNode()) {
+    textNodes.push(walker.currentNode);
+  }
+
+  for (const node of textNodes) {
+    let value = node.nodeValue;
+
+    for (const [key, replacement] of Object.entries(values)) {
+      value = value.split(key).join(String(replacement));
+    }
+
+    node.nodeValue = value;
+  }
+
+  const elements = [root, ...root.querySelectorAll('*')];
+
+  for (const element of elements) {
+    for (const attr of [...element.attributes]) {
+      let value = attr.value;
+
+      for (const [key, replacement] of Object.entries(values)) {
+        value = value.split(key).join(String(replacement));
+      }
+
+      if (value !== attr.value) {
+        element.setAttribute(attr.name, value);
+      }
+    }
+  }
+}
+
+function makeVerticalStationName(root, stationName) {
+  const target = root.querySelector('[data-station-name="true"]');
+  if (!target) return;
+
+  const x = target.getAttribute('x') || '32.46';
+  const y = target.getAttribute('y') || '139.774';
+  const doc = root.ownerDocument;
+  const ns = 'http://www.w3.org/2000/svg';
+
+  while (target.firstChild) {
+    target.removeChild(target.firstChild);
+  }
+
+  [...stationName].forEach((character, index) => {
+    const tspan = doc.createElementNS(ns, 'tspan');
+
+    tspan.setAttribute('x', x);
+
+    if (index === 0) {
+      tspan.setAttribute('y', y);
+    } else {
+      tspan.setAttribute('dy', '1em');
+    }
+
+    tspan.textContent = character;
+    target.appendChild(tspan);
+  });
+}
+
+function parseTemplate() {
+  let source = $('template').value.trim();
+
+  source = source.replace(/^<\?xml[^?]*\?>\s*/i, '');
+
+  const doc = new DOMParser().parseFromString(
+    source,
+    'image/svg+xml'
+  );
+
+  const parserError = doc.querySelector('parsererror');
+  const root = doc.documentElement;
+
+  if (parserError || !root || root.localName !== 'svg') {
+    throw new Error('テンプレートが正しいSVGではありません。');
+  }
+
+  const viewBoxText = root.getAttribute('viewBox');
+
+  if (!viewBoxText) {
+    throw new Error('テンプレートSVGにviewBoxがありません。');
+  }
+
+  const viewBox = viewBoxText.trim().split(/[\s,]+/).map(Number);
+
+  if (
+    viewBox.length !== 4 ||
+    viewBox.some(n => !Number.isFinite(n)) ||
+    viewBox[2] <= 0 ||
+    viewBox[3] <= 0
+  ) {
+    throw new Error('viewBoxの値が正しくありません。');
+  }
+
+  return {
+    doc,
+    root,
+    viewBox,
+    children: [...root.childNodes].filter(node =>
+      node.nodeType !== Node.TEXT_NODE ||
+      node.textContent.trim() !== ''
+    )
+  };
+}
+
+function createSvgElement(doc, name, attrs = {}) {
+  const element = doc.createElementNS(
+    'http://www.w3.org/2000/svg',
+    name
+  );
+
+  for (const [key, value] of Object.entries(attrs)) {
+    element.setAttribute(key, String(value));
+  }
+
+  return element;
+}
+
+function buildOutput() {
+  const { headers, rows } = parseCsv($('csv').value);
+
+  /*
+   * 駅リンク列を検出。
+   * 列が存在しない場合はnullとなり、従来どおり出力される。
+   */
+  const linkColumn = findStationLinkColumn(headers);
+
+  const markerSettings = parseMarkerSettings($('markers').value);
+  const template = parseTemplate();
+
+  for (const marker of markerSettings) {
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        rows[0],
+        marker.column
+      )
+    ) {
+      throw new Error(
+        `マーカー設定の列「${marker.column}」がCSVにありません。`
+      );
+    }
+  }
+
+  const [minX, minY, vbWidth, vbHeight] = template.viewBox;
+
+  const radius = numberInput('radius', 3.75, 0);
+  const gap = numberInput('markerGap', 2, 0);
+  const padding = numberInput('markerPadding', 6, 0);
+  const innerRadius = numberInput('innerRadius', 1.75, 0);
+  const stationGap = numberInput('stationGap', 12, 0);
+  const scale = numberInput('scale', 1, 0.1);
+
+  const innerColor = $('innerColor').value.trim() || '#ffffff';
+  const background = $('background').value.trim();
+
+  /*
+   * マーカーの段数は停車数ではなく、
+   * マーカー設定の全項目数を基準にする。
+   *
+   * 千鳥停車でも種別ごとの位置を固定するため、
+   * 通過する種別の段を詰めない。
+   */
+  const maxMarkers = markerSettings.length;
+
+  const markerHeight = maxMarkers > 0
+    ? padding * 2 +
+      maxMarkers * radius * 2 +
+      Math.max(0, maxMarkers - 1) * gap
+    : padding;
+
+  const expandedMinY = minY - markerHeight;
+  const expandedHeight = vbHeight + markerHeight;
+
+  const stationWidth = vbWidth;
+
+  const totalWidth =
+    rows.length * stationWidth +
+    Math.max(0, rows.length - 1) * stationGap;
+
+  const totalHeight = expandedHeight;
+
+  const outDoc = document.implementation.createDocument(
+    'http://www.w3.org/2000/svg',
+    'svg',
+    null
+  );
+
+  const outRoot = outDoc.documentElement;
+
+  outRoot.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+  /*
+   * xlink:hrefによるリンクにも対応するため、
+   * SVGルートにXLink名前空間を設定する。
+   */
+  outRoot.setAttribute(
+    'xmlns:xlink',
+    'http://www.w3.org/1999/xlink'
+  );
+
+  outRoot.setAttribute(
+    'viewBox',
+    `0 0 ${totalWidth} ${totalHeight}`
+  );
+  outRoot.setAttribute('width', String(totalWidth * scale));
+  outRoot.setAttribute('height', String(totalHeight * scale));
+  outRoot.setAttribute('role', 'img');
+  outRoot.setAttribute('aria-label', '駅別SVG一覧');
+
+  if (background && background.toLowerCase() !== 'transparent') {
+    outRoot.appendChild(
+      createSvgElement(outDoc, 'rect', {
+        x: 0,
+        y: 0,
+        width: totalWidth,
+        height: totalHeight,
+        fill: background
+      })
+    );
+  }
+
+  rows.forEach((row, stationIndex) => {
+    const offsetX = stationIndex * (stationWidth + stationGap);
+
+    const stationGroup = createSvgElement(
+      outDoc,
+      'g',
+      {
+        id: `station-${stationIndex + 1}`,
+        'data-station': row['駅名'],
+        transform: `translate(${offsetX - minX} 0)`
+      }
+    );
+
+    const contentGroup = createSvgElement(
+      outDoc,
+      'g',
+      {
+        'data-station-content': 'true'
+      }
+    );
+
+    for (const child of template.children) {
+      if (
+        child.nodeType === Node.ELEMENT_NODE &&
+        child.localName === 'defs'
+      ) {
+        continue;
+      }
+
+      if (
+        child.nodeType === Node.ELEMENT_NODE &&
+        child.localName === 'title'
+      ) {
+        continue;
+      }
+
+      contentGroup.appendChild(
+        outDoc.importNode(child, true)
+      );
+    }
+
+    replacePlaceholders(contentGroup, row);
+    makeVerticalStationName(contentGroup, row['駅名']);
+
+    stationGroup.appendChild(contentGroup);
+
+    const markersGroup = createSvgElement(
+      outDoc,
+      'g',
+      {
+        'data-generated-stop-markers': 'true',
+        'aria-label': '停車マーク'
+      }
+    );
+
+    const centerX = minX + vbWidth / 2;
+    const firstCy = expandedMinY + padding + radius;
+
+    /*
+     * markerIndex は、全種別の中での元の位置。
+     * 停車している種別だけを抽出して詰めるのではなく、
+     * 元の種別順を維持して描画する。
+     */
+    markerSettings.forEach((marker, markerIndex) => {
+      const isStopped =
+        String(row[marker.column] ?? '').trim() !== '';
+
+      if (!isStopped) return;
+
+      const cy =
+        firstCy + markerIndex * (radius * 2 + gap);
+
+      markersGroup.appendChild(
+        createSvgElement(outDoc, 'circle', {
+          cx: centerX,
+          cy,
+          r: radius,
+          fill: marker.color
+        })
+      );
+
+      if (innerRadius > 0) {
+        markersGroup.appendChild(
+          createSvgElement(outDoc, 'circle', {
+            cx: centerX,
+            cy,
+            r: innerRadius,
+            fill: innerColor
+          })
+        );
+      }
+    });
+
+    stationGroup.appendChild(markersGroup);
+
+    /*
+     * 駅リンクを取得。
+     *
+     * 有効なURLが存在する場合のみ、
+     * 駅グループ全体をa要素で囲む。
+     *
+     * hrefとxlink:hrefの両方を設定する。
+     */
+    const stationLink = getValidStationLink(
+      row,
+      linkColumn
+    );
+
+    if (stationLink) {
+      const anchor = createSvgElement(
+        outDoc,
+        'a',
+        {
+          href: stationLink,
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      );
+
+      /*
+       * SVG 1.1互換用のxlink:hrefも設定。
+       */
+      anchor.setAttributeNS(
+        'http://www.w3.org/1999/xlink',
+        'xlink:href',
+        stationLink
+      );
+
+      anchor.appendChild(stationGroup);
+      outRoot.appendChild(anchor);
+
+    } else {
+      /*
+       * リンクがない場合は従来どおり出力。
+       */
+      outRoot.appendChild(stationGroup);
+    }
+  });
+
+  return new XMLSerializer().serializeToString(outRoot);
+}
+
+function render() {
+  try {
+    const svgText = buildOutput();
+
+    const doc = new DOMParser().parseFromString(
+      svgText,
+      'image/svg+xml'
+    );
+
+    const svg = doc.documentElement;
+
+    if (
+      doc.querySelector('parsererror') ||
+      svg.localName !== 'svg'
+    ) {
+      throw new Error('生成されたSVGを解析できませんでした。');
+    }
+
+    $('preview').replaceChildren(
+      document.importNode(svg, true)
+    );
+
+    latestSvgText = svgText;
+
+    const { rows } = parseCsv($('csv').value);
+
+    setStatus(
+      `生成成功：${rows.length}駅\n` +
+      `構造：最上位svg／各駅g\n` +
+      `viewBox：${svg.getAttribute('viewBox')}`
+    );
+  } catch (error) {
+    latestSvgText = '';
+    $('preview').replaceChildren();
+
+    setStatus(`エラー：${error.message}`, true);
+  }
+}
+
+function downloadBlob(content, type, filename) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadSvg() {
+  if (!latestSvgText) {
+    render();
+  }
+
+  if (!latestSvgText) return;
+
+  downloadBlob(
+    latestSvgText,
+    'image/svg+xml;charset=utf-8',
+    'station-list.svg'
+  );
+}
+
+/* CSVテンプレート */
+function downloadCsvTemplate() {
+  const headers = [
+    '駅名',
+    '英名',
+    '駅番号上段',
+    '駅番号下段',
+    '駅番号背景色',
+    '文字色',
+    '普通',
+    '快速',
+    '特急',
+    '駅リンク'
+  ];
+
+  const rows = [
+    headers,
+    [
+      '駅名を入力',
+      'Station Name',
+      '',
+      '',
+      '#f39800',
+      '#ffffff',
+      '1',
+      '',
+      '',
+      ''
+    ]
+  ];
+
+  downloadBlob(
+    '\uFEFF' + makeCsv(rows),
+    'text/csv;charset=utf-8',
+    'station-data-template.csv'
+  );
+}
+
+/*
+ * 設定一式CSV保存
+ * 駅データ・マーカー設定・描画設定・SVGテンプレートを格納。
+ */
+function downloadAllCsv() {
+  try {
+    const parsed = parseCsv($('csv').value);
+
+    const records = [];
+
+    records.push([
+      '# 駅別SVGメーカー設定CSV'
+    ]);
+
+    records.push([
+      '# このCSVは駅データと描画設定をまとめて保存する形式です'
+    ]);
+
+    records.push([]);
+
+    /* 駅データ */
+    records.push(['[駅データ]']);
+    records.push(parsed.headers);
+
+    parsed.rows.forEach(row => {
+      records.push(
+        parsed.headers.map(header => row[header] ?? '')
+      );
+    });
+
+    records.push([]);
+
+    /* マーカー設定 */
+    records.push(['[マーカー設定]']);
+
+    $('markers').value.split(/\r?\n/).forEach(line => {
+      records.push([line]);
+    });
+
+    records.push([]);
+
+    /* 描画設定 */
+    records.push(['[描画設定]']);
+    records.push(['設定名', '値']);
+
+    settingIds.forEach(id => {
+      records.push([id, $(id).value]);
+    });
+
+    records.push([]);
+
+    /* SVGテンプレート */
+    records.push(['[駅テンプレートSVG]']);
+
+    /*
+     * SVG全体を1つのCSVセルに格納する。
+     * 改行・カンマ・引用符もCSV側で適切にエスケープされる。
+     */
+    records.push([$('template').value]);
+
+    const csvText = makeCsv(records);
+
+    downloadBlob(
+      '\uFEFF' + csvText,
+      'text/csv;charset=utf-8',
+      'station-svg-project.csv'
+    );
+
+    $('saveStatus').textContent =
+      '設定一式CSVを保存しました。';
+
+    $('saveStatus').className = 'hint success';
+
+  } catch (error) {
+    $('saveStatus').textContent =
+      `CSV保存エラー：${error.message}`;
+
+    $('saveStatus').className = 'hint error';
+  }
+}
+
+/* 途中経過保存 */
+function collectProjectData() {
+  const settings = {};
+
+  settingIds.forEach(id => {
+    settings[id] = $(id).value;
+  });
+
+  return {
+    format: 'station-svg-project',
+    version: 1,
+    savedAt: new Date().toISOString(),
+    csv: $('csv').value,
+    template: $('template').value,
+    markers: $('markers').value,
+    settings
+  };
+}
+
+function saveProgress() {
+  const data = collectProjectData();
+  const json = JSON.stringify(data, null, 2);
+
+  downloadBlob(
+    json,
+    'application/json;charset=utf-8',
+    'station-svg-progress.json'
+  );
+
+  $('saveStatus').textContent =
+    '途中経過を保存しました。';
+
+  $('saveStatus').className = 'hint success';
+}
+
+function restoreProjectData(data) {
+  if (!data || data.format !== 'station-svg-project') {
+    throw new Error('対応していない保存ファイルです。');
+  }
+
+  if (
+    typeof data.csv !== 'string' ||
+    typeof data.template !== 'string' ||
+    typeof data.markers !== 'string'
+  ) {
+    throw new Error('保存データの内容が不完全です。');
+  }
+
+  $('csv').value = data.csv;
+  $('template').value = data.template;
+  $('markers').value = data.markers;
+
+  if (data.settings && typeof data.settings === 'object') {
+    settingIds.forEach(id => {
+      if (data.settings[id] !== undefined) {
+        $(id).value = String(data.settings[id]);
+      }
+    });
+  }
+
+  setupSliderValues();
+
+  $('csvFile').value = '';
+
+  $('fileStatus').textContent =
+    '保存データから復元しました。';
+
+  $('fileStatus').className = 'hint success';
+
+  render();
+}
+
+/* JSON途中経過ファイルの読み込み */
+$('progressFile').addEventListener('change', event => {
+  const file = event.target.files && event.target.files[0];
+
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(
+        String(reader.result ?? '')
+      );
+
+      restoreProjectData(data);
+
+      $('saveStatus').textContent =
+        `復元済み：${file.name}`;
+
+      $('saveStatus').className = 'hint success';
+
+    } catch (error) {
+      $('saveStatus').textContent =
+        `読み込みエラー：${error.message}`;
+
+      $('saveStatus').className = 'hint error';
+    }
+
+    event.target.value = '';
+  };
+
+  reader.onerror = () => {
+    $('saveStatus').textContent =
+      'ファイルの読み込みに失敗しました。';
+
+    $('saveStatus').className = 'hint error';
+  };
+
+  reader.readAsText(file, 'UTF-8');
+});
+
+/*
+ * CSVファイル読み込み
+ *
+ * 1. 設定一式CSVなら全項目を復元
+ * 2. 通常CSVなら駅データだけを差し替え
+ * 3. 旧Ver.3形式の設定一式CSVも読み込み可能
+ */
+$('csvFile').addEventListener('change', event => {
+  const file = event.target.files && event.target.files[0];
+
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    try {
+      const text = String(reader.result ?? '')
+        .replace(/^\uFEFF/, '');
+
+      const project = parseProjectCsv(text);
+
+      if (project) {
+        /* 設定一式CSV */
+        $('csv').value = project.csv;
+        $('markers').value = project.markers;
+        $('template').value = project.template;
+
+        Object.entries(project.settings).forEach(([id, value]) => {
+          if (settingIds.includes(id)) {
+            $(id).value = String(value);
+          }
+        });
+
+        setupSliderValues();
+
+        $('fileStatus').textContent =
+          `設定一式を復元しました：${file.name}\n` +
+          `駅数：${project.stationCount}駅`;
+
+        $('fileStatus').className = 'hint success';
+
+        $('saveStatus').textContent =
+          '駅データ・SVGテンプレート・マーカー設定・描画設定を復元しました。';
+
+        $('saveStatus').className = 'hint success';
+
+      } else {
+        /* 通常の駅データCSV */
+        const parsed = parseCsv(text);
+
+        $('csv').value = makeCsv([
+          parsed.headers,
+          ...parsed.rows.map(row =>
+            parsed.headers.map(header => row[header] ?? '')
+          )
+        ]);
+
+        $('fileStatus').textContent =
+          `駅データを読み込みました：${file.name}\n` +
+          `駅数：${parsed.rows.length}駅`;
+
+        $('fileStatus').className = 'hint success';
+
+        $('saveStatus').textContent =
+          '通常の駅データCSVを読み込みました。描画設定は変更していません。';
+
+        $('saveStatus').className = 'hint';
+      }
+
+      render();
+
+    } catch (error) {
+      $('fileStatus').textContent =
+        `読み込みエラー：${error.message}`;
+
+      $('fileStatus').className = 'hint error';
+    }
+
+    event.target.value = '';
+  };
+
+  reader.onerror = () => {
+    $('fileStatus').textContent =
+      'ファイルの読み込みに失敗しました。';
+
+    $('fileStatus').className = 'hint error';
+  };
+
+  reader.readAsText(file, 'UTF-8');
+});
+
+/* ボタン操作 */
+$('generate').addEventListener('click', render);
+$('download').addEventListener('click', downloadSvg);
+
+$('saveProgress').addEventListener(
+  'click',
+  saveProgress
+);
+
+$('loadProgress').addEventListener('click', () => {
+  $('progressFile').click();
+});
+
+$('saveAllCsv').addEventListener(
+  'click',
+  downloadAllCsv
+);
+
+$('downloadCsvTemplate').addEventListener(
+  'click',
+  downloadCsvTemplate
+);
+
+/* サンプルに戻す */
+$('sample').addEventListener('click', () => {
+  $('csv').value = sampleCsv;
+  $('csvFile').value = '';
+
+  $('fileStatus').textContent =
+    'サンプルデータに戻しました。';
+
+  $('fileStatus').className = 'hint';
+
+  $('template').value = sampleTemplate;
+  $('markers').value = sampleMarkers;
+
+  $('radius').value = '3.75';
+  $('markerGap').value = '2';
+  $('markerPadding').value = '6';
+  $('innerRadius').value = '1.75';
+  $('innerColor').value = '#ffffff';
+  $('stationGap').value = '12';
+  $('scale').value = '1';
+  $('background').value = '#000000';
+
+  setupSliderValues();
+  render();
+});
+
+/* 初期化 */
+setupSliders();
+render();
+
+</script>
+</body>
+</html>

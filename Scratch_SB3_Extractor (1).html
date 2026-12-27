@@ -1,0 +1,2104 @@
+﻿
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scratch SB3 複数素材抽出・名前復元ツール</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#f4f6f8;color:#222;font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+.container{max-width:1450px;margin:auto;background:white;border-radius:16px;padding:22px;box-shadow:0 5px 24px #0001}
+h1{font-size:1.45rem;margin-top:0}
+h2{margin-top:26px;border-left:5px solid #4c8bf5;padding-left:10px;font-size:1.15rem}
+button,input,select,textarea{font:inherit}
+button{border:0;border-radius:8px;padding:8px 12px;background:#4c8bf5;color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.notice{background:#eef6ff;border-radius:12px;padding:13px;line-height:1.7}
+.drop{border:2px dashed #9aa8b8;border-radius:14px;padding:25px;text-align:center;margin:16px 0;background:#fafcff}
+.drop.drag{background:#eef6ff;border-color:#4c8bf5}
+.small{font-size:.82rem;color:#666}
+#status{white-space:pre-wrap;background:#151922;color:#e9eef5;border-radius:10px;padding:12px;line-height:1.5;margin-top:14px;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.stat{background:#f5f7fa;border-radius:12px;padding:12px}
+.stat b{display:block;font-size:1.3rem}
+.section-box{background:#f7f9fc;border:1px solid #e1e6ed;border-radius:12px;padding:14px;margin-top:12px}
+.project-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.project-chip{background:#e9eef7;color:#26364a;border:1px solid #ccd6e5}
+.close-button{background:#555}
+.green{background:#16866a}
+.orange{background:#c47b25}
+.red{background:#b84c4c}
+.asset-toolbar{
+ position:static;
+ background:white;
+ padding:10px;
+ margin:14px 0;
+ border:1px solid #e1e6ed;
+ border-radius:12px;
+ box-shadow:none;
+}
+.toolbar-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.toolbar-buttons button{font-size:.82rem;padding:7px 10px}
+#selectionInfo{background:#eef4ff;border-radius:7px;padding:6px 9px;font-size:.85rem}
+#filterPanel{background:#f7f9fc;border:1px solid #e1e6ed;border-radius:10px;padding:12px;margin-top:10px}
+.filter-grid{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:10px}
+.filter-item{min-width:0}
+.filter-item label{font-weight:700;font-size:.85rem;display:block;margin-bottom:5px}
+.filter-item input,.filter-item select{width:100%;padding:8px;border:1px solid #ccd4df;border-radius:8px;background:white}
+.filter-item select[multiple]{min-height:75px}
+.filter-help{font-size:.75rem;color:#777;margin-top:3px}
+.sort-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid #e1e6ed}
+.sort-row select,.sort-row input{padding:7px;border:1px solid #ccd4df;border-radius:7px;background:white}
+.table-wrap{overflow:auto;height:min(65vh,720px);min-height:240px;border:1px solid #ddd;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.85rem;table-layout:fixed}
+ /* スマホでも一覧部分だけスクロール */
+ .table-wrap{
+  height:60vh;
+  min-height:220px;
+  max-height:650px;
+  overflow:auto;
+  border:1px solid #ddd;
+ }
+th,td{padding:8px 7px;border-bottom:1px solid #eee;text-align:left;overflow-wrap:anywhere;vertical-align:middle}
+th{position:sticky;top:0;background:#f1f4f7;z-index:1}
+th:nth-child(1){width:43px}
+th:nth-child(2){width:115px}
+th:nth-child(3){width:75px}
+th:nth-child(4){width:13%}
+th:nth-child(5){width:13%}
+th:nth-child(6){width:13%}
+th:nth-child(7){width:12%}
+th:nth-child(8){width:75px}
+th:nth-child(9){width:75px}
+th:nth-child(10){width:100px}
+th:nth-child(11){width:90px}
+.preview-button{padding:5px 8px;font-size:.78rem;background:#16866a}
+.play-button{background:#16866a}
+.duplicate-row{background:#fff5e9}
+.active-row{background:#e6f2ff!important;outline:2px solid #78aaf0}
+.duplicate-label{color:#b46b19;font-size:.75rem;font-weight:bold}
+.image-preview{max-width:100%;max-height:120px;object-fit:contain}
+audio{max-width:100%;width:420px}
+.encode-panel{border:1px solid #dce2eb;border-radius:12px;padding:13px;background:#f8fafc}
+.encode-output{width:100%;min-height:120px;max-height:240px;resize:vertical;padding:10px;border:1px solid #ccd4df;border-radius:8px;background:white;font:12px/1.5 monospace;overflow-wrap:anywhere;word-break:break-all}
+.encode-controls{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+.encode-controls select{padding:8px;border:1px solid #ccd4df;border-radius:8px;background:white}
+.copy-button{background:#16866a;padding:6px 11px;font-size:.82rem}
+#imageModal{display:none;position:fixed;inset:0;z-index:1000;background:#000d;padding:16px;align-items:center;justify-content:center}
+#imageModal.open{display:flex}
+.modal-content{width:min(100%,1000px);max-height:95vh;overflow:auto;background:white;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.modal-header{display:flex;justify-content:space-between;align-items:center}
+#modalImage{max-width:100%;max-height:50vh;object-fit:contain;margin:auto}
+.script-target{background:white;border:1px solid #dce2eb;border-radius:12px;padding:12px;margin:12px 0}
+.script-block{border-left:5px solid #4c8bf5;background:#edf4ff;border-radius:7px;padding:9px 12px;margin:5px 0;line-height:1.5;overflow-wrap:anywhere}
+.script-block.event{border-left-color:#d69b22;background:#fff5d9}
+.script-block.control{border-left-color:#d18b38;background:#fff3e6}
+.script-block.reporter{border-left-color:#8b65c7;background:#f4efff}
+.script-nested{margin:7px 0 2px 14px;padding-left:12px;border-left:2px dashed #aab8ca}
+.script-block small{display:block;color:#667085;font-size:.72rem;margin-top:3px}
+#csvReport{white-space:pre-wrap;margin-top:8px;color:#555}
+@media(max-width:750px){
+ body{padding:7px}
+ .container{padding:12px}
+ h1{font-size:1.2rem}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .filter-grid{grid-template-columns:1fr}
+ .table-wrap{height:auto;max-height:none;overflow:visible;border:0}
+ table,tbody,tr,td{display:block;width:100%}
+ /* スマホでも一覧部分だけスクロール */
+ .table-wrap{
+  height:60vh;
+  min-height:220px;
+  max-height:650px;
+  overflow:auto;
+  border:1px solid #ddd;
+ }
+ thead{display:none}
+ tbody tr{background:#f8f9fb;border:1px solid #e1e5eb;border-radius:12px;padding:9px;margin-bottom:10px}
+ tbody td{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:6px 0}
+ tbody td::before{font-size:.78rem;color:#777;font-weight:700}
+ tbody td:nth-child(1)::before{content:"選択"}
+ tbody td:nth-child(2)::before{content:"プロジェクト"}
+ tbody td:nth-child(3)::before{content:"種類"}
+ tbody td:nth-child(4)::before{content:"元ファイル"}
+ tbody td:nth-child(5)::before{content:"Scratch上の名前"}
+ tbody td:nth-child(6)::before{content:"出力ファイル"}
+ tbody td:nth-child(7)::before{content:"参照先"}
+ tbody td:nth-child(8)::before{content:"サイズ"}
+ tbody td:nth-child(9)::before{content:"曲長"}
+ tbody td:nth-child(10)::before{content:"再生"}
+ tbody td:nth-child(11)::before{content:"操作"}
+ tbody td:first-child{display:flex;align-items:center}
+ .toolbar-buttons button{font-size:.76rem;padding:7px}
+ .asset-toolbar{padding:8px}
+ audio{width:100%}
+ .encode-controls{display:block}
+ .encode-controls label{display:block;margin:8px 0}
+ .encode-controls select{width:100%}
+ .sort-row label{font-size:.85rem}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🧩 Scratch SB3 複数素材抽出・名前復元ツール</h1>
+
+<div class="notice">
+<strong>複数のScratchプロジェクトから素材を一括抽出します。</strong><br>
+.sb3 / .zipを複数読み込み、project.jsonから素材名を復元します。<br>
+複数プロジェクトの素材は1つのZIP内のassetsフォルダに集約されます。<br>
+処理はブラウザ内で行われます。
+</div>
+
+<div id="drop" class="drop">
+ <div style="font-size:2rem">📦</div>
+ <p><strong>SB3 / ZIPファイルをここへドロップ</strong></p>
+ <p>または</p>
+ <input id="file" type="file" accept=".sb3,.zip,application/zip" multiple>
+ <p class="small">複数ファイルを同時に選択できます。</p>
+</div>
+
+<h2>📚 読み込み済みプロジェクト</h2>
+<div class="row">
+ <button id="addMore">＋ ファイルを追加</button>
+ <button id="removeAll" class="close-button">すべて解除</button>
+ <span id="projectCount" class="small">0件</span>
+</div>
+<div id="projectList" class="project-list"></div>
+
+<div class="asset-toolbar">
+
+ <div class="toolbar-buttons">
+  <button id="exportSelected" disabled>⬇️ 選択素材をZIP</button>
+  <button id="exportAll" disabled>📦 全素材をZIP</button>
+  <button id="downloadSelected" disabled>💾 個別保存</button>
+  <button id="selectAll" disabled>☑️ 表示中を全選択</button>
+  <button id="clearAll" disabled>☐ 表示中を全解除</button>
+  <button id="selectAudio" disabled>🎵 音声選択</button>
+  <button id="selectImages" disabled>🖼️ 画像選択</button>
+  <button id="tsv" disabled>📋 TSV</button>
+  <button id="csv" disabled>📊 CSV出力</button>
+ </div>
+
+ <div class="row" style="margin-top:9px">
+  <button id="dedupe" class="orange" disabled>🔍 重複ファイルを検出</button>
+  <button id="dedupeReset" class="close-button" disabled>重複判定を解除</button>
+  <span id="duplicateInfo" class="small">重複判定：未実行</span>
+ </div>
+
+ <div id="filterPanel">
+  <strong>🔎 詳細フィルター</strong>
+
+  <div class="filter-grid" style="margin-top:9px">
+   <div class="filter-item">
+    <label for="projectFilter">プロジェクト</label>
+    <select id="projectFilter" multiple></select>
+    <div class="filter-help">複数選択可能</div>
+   </div>
+
+   <div class="filter-item">
+    <label for="nameFilter">曲名・ファイル名</label>
+    <input id="nameFilter" type="search" placeholder="例：発車、メロディ">
+    <div class="filter-help">部分一致で検索</div>
+   </div>
+
+   <div class="filter-item">
+    <label for="formatFilter">ファイル形式</label>
+    <select id="formatFilter" multiple>
+     <option value="mp3">MP3</option>
+     <option value="wav">WAV</option>
+     <option value="m4a">M4A</option>
+     <option value="ogg">OGG</option>
+     <option value="flac">FLAC</option>
+     <option value="aac">AAC</option>
+     <option value="aiff">AIFF</option>
+     <option value="svg">SVG</option>
+     <option value="png">PNG</option>
+     <option value="jpg">JPG / JPEG</option>
+     <option value="gif">GIF</option>
+     <option value="webp">WEBP</option>
+     <option value="bmp">BMP</option>
+     <option value="other">その他</option>
+    </select>
+    <div class="filter-help">未選択の場合は全形式</div>
+   </div>
+  </div>
+
+  <div class="row" style="margin-top:10px">
+   <strong>条件：</strong>
+   <label><input type="radio" name="logic" value="and" checked> AND</label>
+   <label><input type="radio" name="logic" value="or"> OR</label>
+   <button id="resetFilters" class="close-button">フィルター解除</button>
+  </div>
+  <div class="small">※プロジェクト・名前・形式のうち、指定した条件を組み合わせます。</div>
+ </div>
+
+ <div class="sort-row">
+  <strong>↕️ ソート：</strong>
+  <label>項目
+   <select id="sortKey">
+    <option value="none">読み込み順</option>
+    <option value="project">プロジェクト名</option>
+    <option value="size">ファイルサイズ</option>
+    <option value="name">復元後ファイル名</option>
+    <option value="duration">音声再生時間</option>
+   </select>
+  </label>
+  <label>順序
+   <select id="sortOrder">
+    <option value="asc">昇順</option>
+    <option value="desc">降順</option>
+   </select>
+  </label>
+  <button id="sortDuration" class="preview-button">🎵 曲長を取得</button>
+ </div>
+
+ <div class="row" style="margin-top:9px">
+  <label>種類：
+   <select id="filter">
+    <option value="all">すべて</option>
+    <option value="音声">🎵 音声</option>
+    <option value="コスチューム">🧩 コスチューム</option>
+    <option value="画像">🖼️ 画像</option>
+    <option value="未参照">📦 未参照</option>
+    <option value="その他">📄 その他</option>
+   </select>
+  </label>
+  <strong id="selectionInfo">選択中：0 / 0</strong>
+  <strong id="visibleInfo" class="small">表示：0件</strong>
+ </div>
+
+ <div class="row" style="margin-top:9px;padding-top:9px;border-top:1px solid #eee">
+  <strong>🎶 リスト再生：</strong>
+  <button id="playContinuous" class="green" disabled>▶ 連続再生</button>
+  <button id="playShuffle" class="green" disabled>🔀 シャッフル</button>
+  <button id="previousTrack" class="close-button" disabled>⏮ 前へ</button>
+  <button id="nextTrack" class="close-button" disabled>⏭ 次へ</button>
+  <button id="pauseTrack" class="orange" disabled>⏸ 一時停止</button>
+  <button id="stopTrack" class="red" disabled>■ 停止</button>
+  <span id="playlistInfo" class="small">再生待機中</span>
+ </div>
+
+ <div class="row" style="margin-top:9px;padding-top:9px;border-top:1px solid #eee">
+  <strong>📄 CSV選択：</strong>
+  <button id="csvSelectAdd" class="green" disabled>CSVから追加選択</button>
+  <button id="csvSelectReplace" class="green" disabled>CSVの内容だけ選択</button>
+  <input id="csvInput" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" hidden>
+  <span id="csvStatus" class="small">CSV未読み込み</span>
+ </div>
+ <div id="csvReport" class="small"></div>
+
+</div>
+
+<div id="status">SB3 / ZIPファイルを選択してください。</div>
+
+<div id="stats" class="stats" style="display:none">
+ <div class="stat">素材数<b id="nAssets">0</b></div>
+ <div class="stat">音声<b id="nSounds">0</b></div>
+ <div class="stat">画像・コスチューム<b id="nImages">0</b></div>
+ <div class="stat">未参照素材<b id="nOrphans">0</b></div>
+</div>
+
+<h2>🎧 音声試聴</h2>
+<div class="section-box">
+ <div id="audioInfo" class="small">素材一覧の再生ボタンから再生できます。</div>
+ <div style="margin-top:8px">
+  <strong id="audioName">未選択</strong><br>
+  <audio id="audioPlayer" controls preload="none"></audio>
+ </div>
+</div>
+
+<h2>🖼️ 画像プレビュー</h2>
+<div class="section-box small">
+素材一覧の画像ボタンから拡大表示できます。Base64／URLエンコード、CSS用／Data URI／素のデータ、SVG生データに対応しています。
+</div>
+
+<h2>🔎 復元対応表</h2>
+<p class="small">同じ素材が複数のスプライトから参照されている場合、実体ファイルは1回だけ抽出します。異なるプロジェクト間の同一ファイルも重複判定できます。</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>選択</th><th>プロジェクト</th><th>種類</th><th>元ファイル</th>
+<th>Scratch上の名前</th><th>出力ファイル</th><th>参照先</th>
+<th>サイズ</th><th>曲長</th><th>再生</th><th>操作</th>
+</tr>
+</thead>
+<tbody id="tbody"><tr><td colspan="11">まだありません。</td></tr></tbody>
+</table>
+</div>
+
+<h2>🧱 プログラムプレビュー</h2>
+<div class="section-box">
+ <div class="row">
+  <label><strong>プロジェクト：</strong></label>
+  <select id="scriptProject"></select>
+  <label><strong>スプライト：</strong></label>
+  <select id="targetSelect"></select>
+ </div>
+ <div id="scriptCount" class="small" style="margin-top:8px"></div>
+ <div id="scriptPreview"><div class="small">プロジェクトを読み込むと表示されます。</div></div>
+</div>
+
+</div>
+
+<div id="imageModal">
+ <div class="modal-content">
+  <div class="modal-header">
+   <strong>画像プレビュー・エンコード</strong>
+   <button id="closeModal" class="close-button">✕ 閉じる</button>
+  </div>
+  <img id="modalImage" alt="画像プレビュー">
+  <div id="modalName" class="small"></div>
+  <div class="encode-panel">
+   <strong>⚙️ エンコード設定</strong>
+   <div class="encode-controls">
+    <label>エンコード方式<br>
+     <select id="encodeMethod">
+      <option value="base64">Base64（推奨）</option>
+      <option value="url">URLエンコード</option>
+     </select>
+    </label>
+    <label>出力構文<br>
+     <select id="encodeSyntax">
+      <option value="css">CSS background-image</option>
+      <option value="data">Data URIのみ</option>
+      <option value="raw">素のデータのみ</option>
+     </select>
+    </label>
+   </div>
+   <div class="small">元ファイルは変更せず、ブラウザ内でエンコードします。</div>
+   <div class="row" style="justify-content:space-between;margin-top:12px">
+    <strong>📋 エンコード結果</strong>
+    <button id="copyEncoded" class="copy-button">コピー</button>
+   </div>
+   <textarea id="encodedOutput" class="encode-output" readonly></textarea>
+   <div id="svgRawPanel" style="display:none">
+    <div class="row" style="justify-content:space-between;margin-top:12px">
+     <strong>📄 SVG生データ</strong>
+     <button id="copySvgRaw" class="copy-button">コピー</button>
+    </div>
+    <textarea id="svgRawOutput" class="encode-output" readonly></textarea>
+   </div>
+   <div id="encodeMessage" class="small" style="margin-top:8px"></div>
+  </div>
+ </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+
+let projects=[];
+let rows=[];
+let selected=new Set();
+let audioUrl=null,imageUrl=null;
+let currentImageRawBytes=null,currentImageMime="",currentImageRaw="",currentImageIsSvg=false;
+let visibleRows=[];
+
+const durationCache=new Map();
+let duplicateChecked=false;
+let duplicateCount=0;
+let playlist=[];
+let playlistPosition=-1;
+let playlistMode="none";
+let csvRecords=[];
+
+const audioFormats={
+ mp3:{ext:".mp3",mime:"audio/mpeg"},
+ wav:{ext:".wav",mime:"audio/wav"},
+ m4a:{ext:".m4a",mime:"audio/mp4"},
+ ogg:{ext:".ogg",mime:"audio/ogg"},
+ flac:{ext:".flac",mime:"audio/flac"},
+ aac:{ext:".aac",mime:"audio/aac"},
+ aiff:{ext:".aiff",mime:"audio/aiff"}
+};
+
+function extOf(n){
+ const m=String(n||"").match(/\.([^.\/]+)$/);
+ return m?m[1].toLowerCase():"";
+}
+function baseOf(n){return String(n||"").replace(/\.[^.\/]+$/,"")}
+function esc(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+function safeName(s){
+ return String(s||"").replace(/[\\/:*?"<>|]/g,"_").replace(/\s+/g," ").trim()||"名称未設定";
+}
+function uniqueName(name,used){
+ if(!used.has(name)){used.add(name);return name}
+ const ext="."+extOf(name),base=baseOf(name);
+ let i=2,n;
+ do{
+  n=base+" ("+i+")"+(ext==="."?"":ext);
+  i++;
+ }while(used.has(n));
+ used.add(n);
+ return n;
+}
+function asciiAt(b,s,l){
+ let t="";
+ for(let i=s;i<s+l&&i<b.length;i++)t+=String.fromCharCode(b[i]);
+ return t;
+}
+function detectAudioFormat(b){
+ if(!b||b.length<4)return null;
+ const h=asciiAt(b,0,Math.min(b.length,64));
+
+ if((h.startsWith("RIFF")||h.startsWith("RF64"))&&asciiAt(b,8,4)==="WAVE")return "wav";
+ if(asciiAt(b,0,4)==="FORM"&&["AIFF","AIFC"].includes(asciiAt(b,8,4)))return "aiff";
+ if(asciiAt(b,0,4)==="fLaC")return "flac";
+ if(asciiAt(b,0,4)==="OggS")return "ogg";
+ if(asciiAt(b,0,3)==="ID3")return "mp3";
+
+ for(let i=0;i<Math.min(b.length-1,4096);i++){
+  if(b[i]===255&&(b[i+1]&224)===224){
+   const v=(b[i+1]>>3)&3,l=(b[i+1]>>1)&3,br=(b[i+2]>>4)&15,sr=(b[i+2]>>2)&3;
+   if(v!==1&&l!==0&&br!==0&&br!==15&&sr!==3)return "mp3";
+  }
+ }
+
+ if(b.length>=12&&asciiAt(b,4,4)==="ftyp"){
+  if(/M4A|mp41|mp42|isom|iso2|3gp|dash|qt  /i.test(asciiAt(b,8,32)))return "m4a";
+ }
+
+ for(let i=0;i<Math.min(b.length-1,4096);i++){
+  if(b[i]===255&&(b[i+1]&246)===240)return "aac";
+ }
+ return null;
+}
+function typeOf(original,actualExt){
+ const e=actualExt||("."+extOf(original));
+ if([".mp3",".wav",".m4a",".ogg",".flac",".aac",".aiff",".aif"].includes(e))return "音声";
+ if([".svg",".png",".jpg",".jpeg",".gif",".webp",".bmp"].includes(e))return "画像";
+ return "その他";
+}
+function isAudio(r){return r.type==="音声"}
+function isImage(r){
+ return r.type==="画像"||
+  r.type==="コスチューム"&&["svg","png","jpg","jpeg","gif","webp","bmp"].includes(extOf(r.original));
+}
+function tsvCell(v){return String(v??"").replace(/\t/g," ").replace(/\r?\n/g," ")}
+function csvCell(v){return '"'+String(v??"").replace(/"/g,'""')+'"'}
+function tableRows(){
+ return rows.map(r=>[
+  r.projectName,r.type,r.original,r.display,r.output,
+  (r.refs||[]).join(" / "),r.status,
+  r.duplicateOf!==undefined?"重複："+(rows[r.duplicateOf]?.output||""): ""
+ ]);
+}
+function makeTSV(){
+ const h=["プロジェクト","種類","元ファイル","Scratch上の名前","出力ファイル","参照先","状態","重複先"];
+ return [h,...tableRows()].map(a=>a.map(tsvCell).join("\t")).join("\r\n");
+}
+function makeCSV(){
+ const h=["プロジェクト","種類","元ファイル","Scratch上の名前","出力ファイル","参照先","状態","重複先"];
+ return [h,...tableRows()].map(a=>a.map(csvCell).join(",")).join("\r\n");
+}
+function downloadBlob(blob,name){
+ const u=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=u;a.download=name;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+function formatSize(n){
+ if(!Number.isFinite(n))return "—";
+ if(n<1024)return n+" B";
+ if(n<1024*1024)return (n/1024).toFixed(1)+" KB";
+ return (n/1024/1024).toFixed(2)+" MB";
+}
+function formatDuration(n){
+ if(!Number.isFinite(n)||n<0)return "—";
+ const s=Math.floor(n),ms=Math.floor((n-s)*10);
+ const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
+ return h?`${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`:
+  `${m}:${String(sec).padStart(2,"0")}.${ms}`;
+}
+
+/* ファイル読み込み */
+
+$("file").addEventListener("change",async e=>{
+ await loadFiles([...e.target.files]);
+ e.target.value="";
+});
+$("addMore").onclick=()=>$("file").click();
+
+["dragenter","dragover"].forEach(ev=>$("drop").addEventListener(ev,e=>{
+ e.preventDefault();
+ $("drop").classList.add("drag");
+}));
+["dragleave","drop"].forEach(ev=>$("drop").addEventListener(ev,e=>{
+ e.preventDefault();
+ $("drop").classList.remove("drag");
+}));
+$("drop").addEventListener("drop",e=>loadFiles([...e.dataTransfer.files]));
+
+async function loadFiles(files){
+ const valid=files.filter(f=>/\.(sb3|zip)$/i.test(f.name));
+ if(!valid.length){
+  $("status").textContent="対応するSB3 / ZIPファイルがありません。";
+  return;
+ }
+ if(typeof JSZip==="undefined"){
+  alert("ZIPライブラリを読み込めませんでした。");
+  return;
+ }
+
+ let success=0;
+
+ for(let i=0;i<valid.length;i++){
+  const file=valid[i];
+  $("status").textContent=`📦 ${i+1}/${valid.length} 件目を解析中：${file.name}`;
+  try{
+   const p=await parseProject(file);
+   projects.push(p);
+   success++;
+  }catch(e){
+   console.error(e);
+   projects.push({
+    id:crypto.randomUUID(),file,zip:null,project:null,
+    jsonError:e.message,rows:[],error:true
+   });
+  }
+ }
+
+ rebuildRows();
+ renderProjects();
+ render();
+ updateScriptProjects();
+
+ $("status").textContent=
+  `✅ 読み込み処理完了\n今回の読み込み：${valid.length}件\n正常に読み込めたプロジェクト：${success}件\n素材総数：${rows.length}件`;
+}
+
+async function parseProject(file){
+ const zip=await JSZip.loadAsync(file);
+ const allNames=Object.keys(zip.files).filter(n=>!n.endsWith("/")&&n!=="project.json");
+
+ let project=null,jsonError="";
+ const pj=zip.file("project.json");
+
+ if(pj){
+  try{
+   project=JSON.parse(await pj.async("text"));
+   if(!project||!Array.isArray(project.targets))throw new Error("project.jsonの構造が不正です。");
+  }catch(e){
+   jsonError=e.message;
+   project=null;
+  }
+ }else{
+  jsonError="project.jsonがありません。";
+ }
+
+ const refs=new Map();
+
+ if(project){
+  const add=(obj,target,type)=>{
+   const original=obj.md5ext||(obj.assetId?obj.assetId+(obj.dataFormat?"."+obj.dataFormat:""):"");
+   if(!original)return;
+
+   if(!refs.has(original)){
+    refs.set(original,{original,name:obj.name||"",type,refs:[]});
+   }
+
+   const r=refs.get(original);
+   if(!r.name&&obj.name)r.name=obj.name;
+   if(target?.name&&!r.refs.includes(target.name))r.refs.push(target.name);
+  };
+
+  for(const t of project.targets||[]){
+   for(const c of t.costumes||[])add(c,t,"コスチューム");
+   for(const s of t.sounds||[])add(s,t,"音声");
+  }
+ }
+
+ const formats=new Map(),sizes=new Map();
+
+ for(let i=0;i<allNames.length;i++){
+  const n=allNames[i];
+  try{
+   const b=await zip.file(n).async("uint8array");
+   sizes.set(n,b.byteLength);
+   const f=detectAudioFormat(b);
+   if(f)formats.set(n,f);
+  }catch(e){console.warn(n,e)}
+ }
+
+ const p={
+  id:crypto.randomUUID(),file,zip,project,
+  jsonError,rows:[],error:false
+ };
+
+ const used=new Set();
+
+ for(const [original,r] of refs){
+  if(!zip.file(original)){
+   p.rows.push({
+    ...r,display:r.name||baseOf(original),output:"",
+    actualExt:extOf(original),size:0,status:"⚠️ 実体なし"
+   });
+   continue;
+  }
+
+  const detected=formats.get(original);
+  const actualExt=detected?audioFormats[detected].ext:"."+extOf(original);
+  const display=r.name||baseOf(original);
+  const output=uniqueName(safeName(display)+(actualExt||""),used);
+
+  p.rows.push({
+   ...r,display,output,actualExt,
+   detectedFormat:detected||null,
+   size:sizes.get(original)||0,
+   duration:null,status:
+    detected&&actualExt!==("."+extOf(original))?
+    "復元OK・実形式に拡張子修正":"復元OK"
+  });
+ }
+
+ const referenced=new Set(refs.keys());
+
+ for(const original of allNames){
+  if(referenced.has(original))continue;
+
+  const detected=formats.get(original);
+  const actualExt=detected?audioFormats[detected].ext:"."+extOf(original);
+  const type=typeOf(original,actualExt);
+  const output=uniqueName(
+   baseOf(original)+(detected?actualExt:"."+extOf(original)),used
+  );
+
+  p.rows.push({
+   original,type,name:"",display:baseOf(original),output,actualExt,
+   detectedFormat:detected||null,size:sizes.get(original)||0,
+   duration:null,refs:[],
+   status:detected&&actualExt!==("."+extOf(original))?
+    "実形式を検出・拡張子修正":
+    project?"未参照のため原名維持":"JSON未解析のため原名維持"
+  });
+ }
+
+ p.rows.sort((a,b)=>{
+  const o={音声:0,コスチューム:1,画像:2,その他:3};
+  return (o[a.type]??9)-(o[b.type]??9)||
+   a.output.localeCompare(b.output,"ja");
+ });
+
+ return p;
+}
+
+/* 素材の再構築 */
+
+function rebuildRows(){
+ rows=[];
+ const used=new Set();
+
+ for(const p of projects){
+  const projectName=baseOf(p.file.name);
+
+  for(const r of p.rows){
+   const copy={
+    ...r,projectId:p.id,projectName,
+    duplicateOf:null,duplicateKey:null
+   };
+
+   if(copy.output){
+    const preferred=copy.output;
+    copy.output=uniqueName(preferred,used);
+    if(copy.output!==preferred)copy.status+="・同名回避";
+   }
+
+   rows.push(copy);
+  }
+ }
+
+ selected=new Set(rows.map((_,i)=>i));
+ duplicateChecked=false;
+ duplicateCount=0;
+ $("duplicateInfo").textContent="重複判定：未実行";
+}
+
+/* プロジェクト一覧 */
+
+function renderProjects(){
+ $("projectCount").textContent=projects.length+"件";
+
+ $("projectList").innerHTML=projects.map(p=>
+  `<button class="project-chip" data-project="${esc(p.id)}">${esc(p.file.name)}（${p.rows.length}）${p.error?" ⚠️":""}</button>`
+ ).join("");
+
+ document.querySelectorAll("[data-project]").forEach(b=>{
+  b.onclick=()=>{
+   [...$("projectFilter").options].forEach(o=>
+    o.selected=o.value===b.dataset.project
+   );
+   render();
+  };
+ });
+
+ const old=[...$("projectFilter").selectedOptions].map(o=>o.value);
+
+ $("projectFilter").innerHTML=projects.map(p=>
+  `<option value="${esc(p.id)}">${esc(p.file.name)}</option>`
+ ).join("");
+
+ [...$("projectFilter").options].forEach(o=>
+  o.selected=old.includes(o.value)
+ );
+}
+
+$("removeAll").onclick=()=>{
+ projects=[];
+ rows=[];
+ selected.clear();
+ durationCache.clear();
+ stopAudio();
+ closeImageModal();
+ renderProjects();
+ render();
+ updateScriptProjects();
+ $("status").textContent="プロジェクトをすべて解除しました。";
+};
+
+/* フィルター */
+
+function selectedValues(select){
+ return [...select.selectedOptions].map(o=>o.value);
+}
+
+function matchesRow(r){
+ const projectValues=selectedValues($("projectFilter"));
+ const nameValue=$("nameFilter").value.trim().toLocaleLowerCase();
+ const formatValues=selectedValues($("formatFilter"));
+
+ const conditions=[];
+
+ if(projectValues.length){
+  conditions.push(projectValues.includes(r.projectId));
+ }
+
+ if(nameValue){
+  conditions.push(
+   (r.display+" "+r.output+" "+r.original+" "+r.projectName)
+   .toLocaleLowerCase().includes(nameValue)
+  );
+ }
+
+ if(formatValues.length){
+  const ext=extOf(r.output||r.original);
+  const known=[
+   "mp3","wav","m4a","ogg","flac","aac","aiff","aif",
+   "svg","png","jpg","jpeg","gif","webp","bmp"
+  ];
+
+  const matched=formatValues.some(f=>{
+   if(f==="jpg")return ["jpg","jpeg"].includes(ext);
+   if(f==="other")return !known.includes(ext);
+   return f===ext;
+  });
+
+  conditions.push(matched);
+ }
+
+ const logic=document.querySelector('input[name="logic"]:checked')?.value||"and";
+
+ const conditionMatch=!conditions.length?true:
+  logic==="or"?conditions.some(Boolean):conditions.every(Boolean);
+
+ const type=$("filter").value;
+ const typeMatch=type==="all"||
+  r.type===type||
+  type==="未参照"&&(r.status.includes("未参照")||r.status.includes("原名維持"));
+
+ return conditionMatch&&typeMatch;
+}
+
+/* ソート */
+
+function compareRows(a,b,key,order){
+ const dir=order==="desc"?-1:1;
+ let result=0;
+
+ if(key==="project"){
+  result=a.projectName.localeCompare(b.projectName,"ja");
+ }
+ if(key==="name"){
+  result=(a.output||a.display).localeCompare(b.output||b.display,"ja");
+ }
+ if(key==="size"){
+  result=(a.size||0)-(b.size||0);
+ }
+ if(key==="duration"){
+  const av=isAudio(a)&&Number.isFinite(a.duration)?a.duration:null;
+  const bv=isAudio(b)&&Number.isFinite(b.duration)?b.duration:null;
+
+  if(av===null&&bv!==null)return 1;
+  if(av!==null&&bv===null)return -1;
+  if(av===null&&bv===null){
+   return (a.output||"").localeCompare(b.output||"","ja");
+  }
+  result=av-bv;
+ }
+
+ return result*dir||
+  a.projectName.localeCompare(b.projectName,"ja")||
+  (a.output||"").localeCompare(b.output||"","ja");
+}
+
+function getVisibleRows(){
+ let list=rows.map((r,index)=>({...r,index})).filter(matchesRow);
+ const key=$("sortKey").value;
+ const order=$("sortOrder").value;
+
+ if(key!=="none"){
+  list.sort((a,b)=>compareRows(a,b,key,order));
+ }
+
+ return list;
+}
+
+/* 素材一覧描画 */
+
+function render(){
+ visibleRows=getVisibleRows();
+
+ $("stats").style.display=rows.length?"grid":"none";
+ $("nAssets").textContent=rows.filter(r=>r.output).length;
+ $("nSounds").textContent=rows.filter(isAudio).length;
+ $("nImages").textContent=rows.filter(r=>r.type==="画像"||r.type==="コスチューム").length;
+ $("nOrphans").textContent=rows.filter(r=>r.status.includes("未参照")||r.status.includes("原名維持")).length;
+
+ $("visibleInfo").textContent=`表示：${visibleRows.length} / ${rows.length}件`;
+
+ $("tbody").innerHTML=visibleRows.length?visibleRows.map(r=>{
+  const checked=selected.has(r.index)?"checked":"";
+  const p=projects.find(x=>x.id===r.projectId);
+  const canOpen=p?.zip?.file(r.original);
+
+  const isPlaying=playlist.length>0&&playlist[playlistPosition]===r.index;
+  const duplicate=r.duplicateOf!==null&&r.duplicateOf!==undefined;
+
+  const playButton=isAudio(r)&&canOpen?
+   `<button class="preview-button play-button" data-audio="${r.index}">${isPlaying?"▶ 再生中":"▶"}</button>`:"—";
+
+  const action=isImage(r)&&canOpen?
+   `<button class="preview-button" data-image="${r.index}">🖼️ 表示</button>`:"—";
+
+  const duration=isAudio(r)?
+   (Number.isFinite(r.duration)?formatDuration(r.duration):"未取得"):"—";
+
+  const duplicateText=duplicate?
+   `<div class="duplicate-label">重複：${esc(rows[r.duplicateOf]?.output||"代表素材")}</div>`:"";
+
+  return `<tr class="${duplicate?"duplicate-row":""} ${isPlaying?"active-row":""}">
+   <td><input type="checkbox" class="assetCheck" data-index="${r.index}" ${checked}></td>
+   <td>${esc(r.projectName)}</td>
+   <td>${esc(r.type)}${duplicateText}</td>
+   <td><code>${esc(r.original)}</code></td>
+   <td>${esc(r.display)}</td>
+   <td><strong>${esc(r.output)}</strong></td>
+   <td>${esc((r.refs||[]).join(" / "))}</td>
+   <td>${formatSize(r.size)}</td>
+   <td>${duration}</td>
+   <td>${playButton}</td>
+   <td>${action}</td>
+  </tr>`;
+ }).join(""):"<tr><td colspan='11'>該当する素材はありません。</td></tr>";
+
+ document.querySelectorAll(".assetCheck").forEach(cb=>{
+  cb.onchange=()=>{
+   const i=Number(cb.dataset.index);
+   cb.checked?selected.add(i):selected.delete(i);
+   updateSelectionUI();
+  };
+ });
+
+ document.querySelectorAll("[data-audio]").forEach(b=>{
+  b.onclick=()=>playAudio(Number(b.dataset.audio));
+ });
+
+ document.querySelectorAll("[data-image]").forEach(b=>{
+  b.onclick=()=>showImage(Number(b.dataset.image));
+ });
+
+ updateSelectionUI();
+ updateControls();
+}
+
+function updateSelectionUI(){
+ const visibleSelected=visibleRows.filter(r=>selected.has(r.index)).length;
+ $("selectionInfo").textContent=
+  `選択中：${selected.size}件（表示中 ${visibleSelected}件）`;
+}
+
+function updateControls(){
+ const ready=rows.length>0;
+
+ [
+  "exportSelected","exportAll","downloadSelected",
+  "selectAll","clearAll","selectAudio","selectImages",
+  "tsv","csv","dedupe","csvSelectAdd","csvSelectReplace"
+ ].forEach(id=>$(id).disabled=!ready);
+
+ const audioReady=rows.some(isAudio);
+
+ [
+  "playContinuous","playShuffle","previousTrack",
+  "nextTrack","pauseTrack","stopTrack"
+ ].forEach(id=>$(id).disabled=!audioReady);
+
+ $("dedupeReset").disabled=!duplicateChecked;
+}
+
+["filter","projectFilter","formatFilter","sortKey","sortOrder"].forEach(id=>{
+ $(id).addEventListener("change",()=>{
+  render();
+ });
+});
+
+$("nameFilter").addEventListener("input",render);
+
+document.querySelectorAll('input[name="logic"]').forEach(el=>{
+ el.addEventListener("change",render);
+});
+
+$("resetFilters").onclick=()=>{
+ [...$("projectFilter").options].forEach(o=>o.selected=false);
+ [...$("formatFilter").options].forEach(o=>o.selected=false);
+ $("nameFilter").value="";
+ $("filter").value="all";
+ document.querySelector('input[name="logic"][value="and"]').checked=true;
+ render();
+};
+
+$("selectAll").onclick=()=>{
+ visibleRows.forEach(r=>selected.add(r.index));
+ render();
+};
+$("clearAll").onclick=()=>{
+ visibleRows.forEach(r=>selected.delete(r.index));
+ render();
+};
+$("selectAudio").onclick=()=>{
+ visibleRows.filter(isAudio).forEach(r=>selected.add(r.index));
+ render();
+};
+$("selectImages").onclick=()=>{
+ visibleRows.filter(isImage).forEach(r=>selected.add(r.index));
+ render();
+};
+
+/* 曲長取得 */
+
+async function getAudioDuration(r){
+ const key=r.projectId+"|"+r.original;
+
+ if(durationCache.has(key)){
+  const cached=await durationCache.get(key);
+  r.duration=cached;
+  return cached;
+ }
+
+ const p=projects.find(x=>x.id===r.projectId);
+ if(!p?.zip?.file(r.original))return null;
+
+ const promise=(async()=>{
+  let url=null;
+
+  try{
+   const bytes=await p.zip.file(r.original).async("uint8array");
+   const f=detectAudioFormat(bytes);
+   const mime=f?audioFormats[f].mime:"audio/mpeg";
+
+   url=URL.createObjectURL(new Blob([bytes],{type:mime}));
+
+   const duration=await new Promise(resolve=>{
+    const audio=new Audio();
+    let done=false;
+
+    const finish=value=>{
+     if(done)return;
+     done=true;
+     audio.removeAttribute("src");
+     audio.load();
+     resolve(value);
+    };
+
+    audio.preload="metadata";
+    audio.onloadedmetadata=()=>finish(
+     Number.isFinite(audio.duration)?audio.duration:null
+    );
+    audio.onerror=()=>finish(null);
+    audio.src=url;
+    setTimeout(()=>finish(null),12000);
+   });
+
+   return duration;
+  }catch(e){
+   return null;
+  }finally{
+   if(url)URL.revokeObjectURL(url);
+  }
+ })();
+
+ durationCache.set(key,promise);
+ const value=await promise;
+ durationCache.set(key,value);
+ r.duration=value;
+ return value;
+}
+
+$("sortDuration").onclick=async()=>{
+ const targets=rows.filter(isAudio);
+
+ if(!targets.length){
+  $("status").textContent="音声ファイルがありません。";
+  return;
+ }
+
+ $("sortDuration").disabled=true;
+ let done=0;
+
+ for(const r of targets){
+  if(!Number.isFinite(r.duration)){
+   await getAudioDuration(r);
+  }
+  done++;
+  $("status").textContent=`🎵 曲長を取得中：${done}/${targets.length}`;
+ }
+
+ $("sortDuration").disabled=false;
+ $("sortKey").value="duration";
+ render();
+ $("status").textContent=`曲長の取得が完了しました。\n取得対象：${targets.length}件`;
+};
+
+/* 音声再生 */
+
+function stopAudio(){
+ const a=$("audioPlayer");
+ a.pause();
+ a.removeAttribute("src");
+ a.load();
+
+ if(audioUrl){
+  URL.revokeObjectURL(audioUrl);
+  audioUrl=null;
+ }
+
+ $("audioName").textContent="未選択";
+ $("audioInfo").textContent="停止しました。";
+}
+
+function clearPlaylist(){
+ playlist=[];
+ playlistPosition=-1;
+ playlistMode="none";
+ $("playlistInfo").textContent="再生待機中";
+}
+
+function stopPlaylist(){
+ stopAudio();
+ clearPlaylist();
+ render();
+}
+
+async function playAudio(i){
+ const r=rows[i];
+ const p=projects.find(x=>x.id===r?.projectId);
+
+ if(!r||!p?.zip)return;
+
+ try{
+  stopAudio();
+
+  $("audioName").textContent=r.display;
+  $("audioInfo").textContent="音声を読み込んでいます……";
+
+  const entry=p.zip.file(r.original);
+  if(!entry)throw new Error("ファイルが見つかりません。");
+
+  const bytes=await entry.async("uint8array");
+  const f=detectAudioFormat(bytes);
+  const mime=f?audioFormats[f].mime:"application/octet-stream";
+
+  audioUrl=URL.createObjectURL(new Blob([bytes],{type:mime}));
+  $("audioPlayer").src=audioUrl;
+
+  $("audioInfo").textContent=
+   `プロジェクト：${p.file.name}\n判定形式：${f||"不明"} / ${mime}`;
+
+  render();
+  await $("audioPlayer").play();
+
+ }catch(e){
+  $("audioInfo").textContent="試聴できませんでした："+e.message;
+ }
+}
+
+/* リスト再生 */
+
+function startPlaylist(mode){
+ const targets=visibleRows.filter(r=>isAudio(r)&&projects.find(p=>p.id===r.projectId)?.zip?.file(r.original));
+
+ if(!targets.length){
+  $("status").textContent="現在の表示中に再生可能な音声素材がありません。";
+  return;
+ }
+
+ playlist=targets.map(r=>r.index);
+
+ if(mode==="shuffle"){
+  for(let i=playlist.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [playlist[i],playlist[j]]=[playlist[j],playlist[i]];
+  }
+ }
+
+ playlistMode=mode;
+ playlistPosition=0;
+
+ $("playlistInfo").textContent=
+  `${mode==="shuffle"?"シャッフル":"連続再生"}：${playlist.length}曲`;
+
+ playPlaylistPosition();
+}
+
+async function playPlaylistPosition(){
+ if(playlistPosition<0||playlistPosition>=playlist.length){
+  stopPlaylist();
+  return;
+ }
+
+ const index=playlist[playlistPosition];
+ const r=rows[index];
+
+ if(!r){
+  stopPlaylist();
+  return;
+ }
+
+ $("playlistInfo").textContent=
+  `${playlistPosition+1} / ${playlist.length}：${r.display}`;
+
+ await playAudio(index);
+}
+
+$("audioPlayer").addEventListener("ended",()=>{
+ if(playlistMode==="none")return;
+
+ if(playlistPosition+1<playlist.length){
+  playlistPosition++;
+  playPlaylistPosition();
+ }else{
+  stopPlaylist();
+ }
+});
+
+$("audioPlayer").addEventListener("play",()=>{
+ $("pauseTrack").textContent="⏸ 一時停止";
+});
+
+$("audioPlayer").addEventListener("pause",()=>{
+ $("pauseTrack").textContent="▶ 再開";
+});
+
+$("playContinuous").onclick=()=>startPlaylist("continuous");
+$("playShuffle").onclick=()=>startPlaylist("shuffle");
+
+$("stopTrack").onclick=stopPlaylist;
+
+$("pauseTrack").onclick=()=>{
+ const a=$("audioPlayer");
+
+ if(a.paused){
+  a.play().catch(e=>{
+   $("audioInfo").textContent="再生エラー："+e.message;
+  });
+ }else{
+  a.pause();
+ }
+};
+
+$("nextTrack").onclick=()=>{
+ if(!playlist.length)return;
+
+ if(playlistPosition+1<playlist.length){
+  playlistPosition++;
+  playPlaylistPosition();
+ }else{
+  stopPlaylist();
+ }
+};
+
+$("previousTrack").onclick=()=>{
+ if(!playlist.length)return;
+
+ if(playlistPosition>0){
+  playlistPosition--;
+  playPlaylistPosition();
+ }
+};
+
+/* 画像プレビュー */
+
+function closeImageModal(){
+ $("imageModal").classList.remove("open");
+ $("modalImage").removeAttribute("src");
+
+ if(imageUrl){
+  URL.revokeObjectURL(imageUrl);
+  imageUrl=null;
+ }
+
+ currentImageRawBytes=null;
+ currentImageRaw="";
+ currentImageMime="";
+ currentImageIsSvg=false;
+}
+
+async function showImage(i){
+ const r=rows[i];
+ const p=projects.find(x=>x.id===r?.projectId);
+
+ if(!r||!p?.zip)return;
+
+ try{
+  closeImageModal();
+
+  const bytes=await p.zip.file(r.original).async("uint8array");
+  const ext=extOf(r.original);
+
+  const mimes={
+   svg:"image/svg+xml",png:"image/png",
+   jpg:"image/jpeg",jpeg:"image/jpeg",
+   gif:"image/gif",webp:"image/webp",bmp:"image/bmp"
+  };
+
+  currentImageMime=mimes[ext]||"application/octet-stream";
+  currentImageRawBytes=bytes;
+  currentImageIsSvg=ext==="svg";
+  currentImageRaw=currentImageIsSvg?new TextDecoder().decode(bytes):"";
+
+  imageUrl=URL.createObjectURL(new Blob([bytes],{type:currentImageMime}));
+
+  $("modalImage").src=imageUrl;
+  $("modalName").textContent=
+   `${p.file.name} / ${r.display} (${r.original})`;
+
+  $("svgRawPanel").style.display=currentImageIsSvg?"block":"none";
+  $("svgRawOutput").value=currentImageRaw;
+
+  updateEncodedOutput();
+  $("imageModal").classList.add("open");
+
+ }catch(e){
+  $("status").textContent="画像表示エラー："+e.message;
+ }
+}
+
+function bytesToBase64(bytes){
+ let s="";
+ for(let i=0;i<bytes.length;i+=0x8000){
+  s+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ }
+ return btoa(s);
+}
+
+function bytesToUrlEncoded(bytes){
+ let s="";
+
+ for(const b of bytes){
+  const c=String.fromCharCode(b);
+  s+=/[A-Za-z0-9\-_.!~*'()]/.test(c)?
+   c:"%"+b.toString(16).toUpperCase().padStart(2,"0");
+ }
+
+ return s;
+}
+
+function updateEncodedOutput(){
+ if(!currentImageRawBytes)return;
+
+ const method=$("encodeMethod").value;
+ const syntax=$("encodeSyntax").value;
+
+ const payload=method==="base64"?
+  bytesToBase64(currentImageRawBytes):
+  bytesToUrlEncoded(currentImageRawBytes);
+
+ const uri="data:"+currentImageMime+
+  (method==="base64"?";base64,":",")+payload;
+
+ $("encodedOutput").value=
+  syntax==="css"?"background-image: url('"+uri+"');":
+  syntax==="data"?uri:payload;
+
+ $("encodeMessage").textContent=
+  `${method.toUpperCase()} / ${currentImageRawBytes.length.toLocaleString()} bytes`;
+}
+
+async function copyText(text){
+ try{
+  await navigator.clipboard.writeText(text);
+  $("encodeMessage").textContent="コピーしました！";
+ }catch(e){
+  const a=document.createElement("textarea");
+  a.value=text;
+  document.body.appendChild(a);
+  a.select();
+  document.execCommand("copy");
+  a.remove();
+  $("encodeMessage").textContent="コピーしました！";
+ }
+}
+
+$("encodeMethod").onchange=updateEncodedOutput;
+$("encodeSyntax").onchange=updateEncodedOutput;
+$("copyEncoded").onclick=()=>copyText($("encodedOutput").value);
+$("copySvgRaw").onclick=()=>copyText(currentImageRaw);
+$("closeModal").onclick=closeImageModal;
+
+$("imageModal").onclick=e=>{
+ if(e.target===$("imageModal"))closeImageModal();
+};
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape")closeImageModal();
+});
+
+/* 重複ファイル検出 */
+
+/* ハッシュ計算。SHA-256非対応環境では簡易ハッシュを使用し、
+   最終判定は必ずバイナリ比較する。 */
+
+async function hashBytes(bytes){
+ if(crypto?.subtle){
+  try{
+   const digest=await crypto.subtle.digest("SHA-256",bytes);
+   return [...new Uint8Array(digest)]
+    .map(x=>x.toString(16).padStart(2,"0")).join("");
+  }catch(e){}
+ }
+
+ let h1=2166136261,h2=0x9e3779b9;
+
+ for(let i=0;i<bytes.length;i++){
+  h1^=bytes[i];
+  h1=Math.imul(h1,16777619);
+  h2=Math.imul(h2^bytes[i],0x85ebca6b);
+ }
+
+ return "fallback-"+(h1>>>0).toString(16)+"-"+(h2>>>0).toString(16);
+}
+
+function bytesEqual(a,b){
+ if(a.length!==b.length)return false;
+
+ const chunk=1024*1024;
+
+ for(let start=0;start<a.length;start+=chunk){
+  const end=Math.min(start+chunk,a.length);
+
+  for(let i=start;i<end;i++){
+   if(a[i]!==b[i])return false;
+  }
+ }
+
+ return true;
+}
+
+async function getRowBytes(r){
+ const p=projects.find(x=>x.id===r.projectId);
+ const entry=p?.zip?.file(r.original);
+
+ if(!entry)return null;
+ return await entry.async("uint8array");
+}
+
+async function detectDuplicates(){
+ if(!rows.length)return;
+
+ const button=$("dedupe");
+ button.disabled=true;
+
+ rows.forEach(r=>{
+  r.duplicateOf=null;
+  r.duplicateKey=null;
+ });
+
+ const buckets=new Map();
+ const representatives=[];
+ let checked=0;
+ let duplicates=0;
+
+ try{
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i];
+
+   if(!r.output)continue;
+
+   const bytes=await getRowBytes(r);
+   if(!bytes)continue;
+
+   const hash=await hashBytes(bytes);
+   const key=bytes.length+"|"+hash;
+
+   let candidates=buckets.get(key)||[];
+   let found=null;
+
+   for(const candidate of candidates){
+    const same=bytesEqual(bytes,candidate.bytes);
+    if(same){
+     found=candidate;
+     break;
+    }
+   }
+
+   if(found){
+    r.duplicateOf=found.index;
+    r.duplicateKey=key;
+    duplicates++;
+   }else{
+    const item={index:i,bytes};
+    candidates.push(item);
+    buckets.set(key,candidates);
+    representatives.push(i);
+    r.duplicateKey=key;
+   }
+
+   checked++;
+
+   if(checked%10===0){
+    $("status").textContent=
+     `🔍 重複検出中：${checked}/${rows.length}\n重複候補：${duplicates}件`;
+
+    await new Promise(resolve=>setTimeout(resolve,0));
+   }
+  }
+
+  duplicateChecked=true;
+  duplicateCount=duplicates;
+
+  $("duplicateInfo").textContent=
+   `重複判定済み：${duplicates}件 / 代表素材 ${representatives.length}件`;
+
+  $("status").textContent=
+   `重複検出完了\n確認した素材：${checked}件\n重複として除外する素材：${duplicates}件\n代表素材：${representatives.length}件`;
+
+ }catch(e){
+  console.error(e);
+  $("status").textContent="重複検出エラー："+e.message;
+ }finally{
+  /* 比較用データを解放 */
+  buckets.clear();
+  button.disabled=false;
+  updateControls();
+  render();
+ }
+}
+
+$("dedupe").onclick=detectDuplicates;
+
+$("dedupeReset").onclick=()=>{
+ rows.forEach(r=>{
+  r.duplicateOf=null;
+  r.duplicateKey=null;
+ });
+
+ duplicateChecked=false;
+ duplicateCount=0;
+
+ $("duplicateInfo").textContent="重複判定：未実行";
+ $("status").textContent="重複判定を解除しました。";
+
+ updateControls();
+ render();
+};
+
+/* ZIP出力 */
+
+function selectedRows(){
+ return [...selected]
+  .sort((a,b)=>a-b)
+  .map(i=>rows[i])
+  .filter(r=>r&&r.output);
+}
+
+function outputEligible(r){
+ return r&&r.output&&
+  (r.duplicateOf===null||r.duplicateOf===undefined);
+}
+
+async function buildZip(entries){
+ const eligible=entries.filter(outputEligible);
+
+ if(!eligible.length){
+  throw new Error("出力できる素材がありません。");
+ }
+
+ const out=new JSZip();
+ const used=new Set();
+ const table=[];
+
+ for(let i=0;i<eligible.length;i++){
+  const r=eligible[i];
+  const p=projects.find(x=>x.id===r.projectId);
+
+  if(!p?.zip)continue;
+
+  const entry=p.zip.file(r.original);
+  if(!entry)continue;
+
+  let filename=r.output;
+
+  if(used.has(filename)){
+   const prefix=safeName(r.projectName)+"_";
+   filename=uniqueName(prefix+filename,used);
+  }else{
+   used.add(filename);
+  }
+
+  out.file("assets/"+filename,await entry.async("uint8array"));
+
+  table.push([
+   r.projectName,r.type,r.original,r.display,filename,
+   (r.refs||[]).join(" / "),r.status
+  ]);
+
+  $("status").textContent=`📦 ZIP作成中：${i+1}/${eligible.length} 件`;
+ }
+
+ const h=["プロジェクト","種類","元ファイル","Scratch上の名前","出力ファイル","参照先","状態"];
+
+ const tsv=[h,...table]
+  .map(a=>a.map(tsvCell).join("\t")).join("\r\n");
+
+ const csv=[h,...table]
+  .map(a=>a.map(csvCell).join(",")).join("\r\n");
+
+ out.file("素材対応表.tsv","\uFEFF"+tsv);
+ out.file("素材一覧.csv","\uFEFF"+csv);
+
+ return out.generateAsync({
+  type:"blob",
+  compression:"DEFLATE",
+  compressionOptions:{level:6}
+ });
+}
+
+async function exportZip(entries,name){
+ try{
+  $("exportSelected").disabled=true;
+  $("exportAll").disabled=true;
+
+  const eligible=entries.filter(outputEligible);
+
+  $("status").textContent="ZIPを作成しています……";
+
+  const blob=await buildZip(entries);
+  downloadBlob(blob,name);
+
+  $("status").textContent=
+   `🎉 ZIP出力完了！\n素材数：${eligible.length}\nファイル名：${name}\nassetsフォルダに集約しました。`;
+
+ }catch(e){
+  $("status").textContent="⚠️ "+e.message;
+ }finally{
+  updateControls();
+ }
+}
+
+$("exportSelected").onclick=()=>{
+ exportZip(selectedRows(),"Scratch_選択素材.zip");
+};
+
+$("exportAll").onclick=()=>{
+ exportZip(rows.filter(r=>r.output),"Scratch_全プロジェクト素材.zip");
+};
+
+/* 個別ダウンロード */
+
+$("downloadSelected").onclick=async()=>{
+ const entries=selectedRows().filter(outputEligible);
+
+ if(!entries.length){
+  $("status").textContent="保存できる素材がありません。";
+  return;
+ }
+
+ try{
+  let done=0;
+
+  for(const r of entries){
+   const p=projects.find(x=>x.id===r.projectId);
+   if(!p?.zip)continue;
+
+   const blob=await p.zip.file(r.original).async("blob");
+   downloadBlob(blob,r.output);
+
+   done++;
+   $("status").textContent=`個別保存中：${done}/${entries.length}`;
+
+   await new Promise(resolve=>setTimeout(resolve,300));
+  }
+
+  $("status").textContent=
+   `個別保存を開始しました。\n保存対象：${done}ファイル\n重複除外：${duplicateChecked?duplicateCount:0}件`;
+
+ }catch(e){
+  $("status").textContent="保存エラー："+e.message;
+ }
+};
+
+$("tsv").onclick=()=>{
+ downloadBlob(
+  new Blob(["\uFEFF"+makeTSV()],{type:"text/tab-separated-values;charset=utf-8"}),
+  "Scratch_素材対応表.tsv"
+ );
+};
+
+$("csv").onclick=()=>{
+ downloadBlob(
+  new Blob(["\uFEFF"+makeCSV()],{type:"text/csv;charset=utf-8"}),
+  "Scratch_素材一覧.csv"
+ );
+};
+
+/* CSVから素材を選択 */
+
+/* ダブルクォーテーション・改行を考慮したCSV解析 */
+
+function parseCSV(text){
+ text=String(text||"").replace(/^\uFEFF/,"");
+
+ const firstLine=text.split(/\r\n|\n|\r/)[0]||"";
+ const delimiter=firstLine.includes("\t")?"\t":",";
+
+ const result=[];
+ let row=[],cell="",quoted=false;
+
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+
+  if(c==='"'){
+   if(quoted&&text[i+1]==='"'){
+    cell+='"';
+    i++;
+   }else{
+    quoted=!quoted;
+   }
+  }else if(!quoted&&(c===delimiter||c==="\n"||c==="\r")){
+   row.push(cell);
+   cell="";
+
+   if(c===delimiter)continue;
+
+   if(c==="\r"&&text[i+1]==="\n")i++;
+
+   if(row.some(v=>v.trim()!==""))result.push(row);
+   row=[];
+  }else{
+   cell+=c;
+  }
+ }
+
+ row.push(cell);
+ if(row.some(v=>v.trim()!==""))result.push(row);
+
+ return result;
+}
+
+function normalizeText(s){
+ return String(s||"").trim().replace(/\\/g,"/").toLocaleLowerCase();
+}
+
+function findColumn(headers,keys){
+ return headers.findIndex(h=>{
+  const n=normalizeText(h).replace(/[\s_\-]/g,"");
+  return keys.some(k=>n===normalizeText(k).replace(/[\s_\-]/g,""));
+ });
+}
+
+function getCsvMatchingRecords(data){
+ if(data.length<2){
+  return {records:[],hasHeader:false};
+ }
+
+ const headers=data[0].map(v=>String(v).trim());
+
+ const projectCol=findColumn(headers,[
+  "プロジェクト","プロジェクト名","project","projectname"
+ ]);
+
+ const fileCol=findColumn(headers,[
+  "元ファイル","ファイル名","素材名","filename",
+  "file","original","出力ファイル","scratch上の名前"
+ ]);
+
+ const soundCol=findColumn(headers,[
+  "曲名","音源名","曲","sound"
+ ]);
+
+ const hasHeader=projectCol>=0||fileCol>=0||soundCol>=0;
+
+ if(!hasHeader){
+  return {
+   hasHeader:false,
+   records:data.map(r=>({
+    project:"",
+    file:String(r[0]||"").trim()
+   })).filter(r=>r.file)
+  };
+ }
+
+ const records=[];
+
+ for(const line of data.slice(1)){
+  const project=projectCol>=0?String(line[projectCol]||"").trim():"";
+
+  const fileValues=[
+   fileCol>=0?String(line[fileCol]||"").trim():"",
+   soundCol>=0?String(line[soundCol]||"").trim():""
+  ].filter(Boolean);
+
+  for(const file of fileValues){
+   records.push({project,file});
+  }
+ }
+
+ return {records,hasHeader:true};
+}
+
+function matchCsvRecord(record){
+ const file=normalizeText(record.file);
+ const project=normalizeText(record.project);
+
+ if(!file)return [];
+
+ return rows.map((r,index)=>({r,index})).filter(({r})=>{
+  const names=[
+   r.original,r.output,r.display,
+   baseOf(r.original),baseOf(r.output),
+   baseOf(r.display)
+  ].map(normalizeText);
+
+  const fileMatch=names.includes(file);
+
+  if(!fileMatch)return false;
+
+  if(project){
+   const projectNames=[
+    r.projectName,
+    projects.find(p=>p.id===r.projectId)?.file.name,
+    baseOf(projects.find(p=>p.id===r.projectId)?.file.name||"")
+   ].map(normalizeText);
+
+   return projectNames.includes(project);
+  }
+
+  return true;
+ });
+}
+
+$("csvInput").addEventListener("change",async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+
+ try{
+  const buffer=await file.arrayBuffer();
+  let text;
+
+  try{
+   text=new TextDecoder("utf-8",{fatal:true}).decode(buffer);
+  }catch(err){
+   try{
+    text=new TextDecoder("shift_jis").decode(buffer);
+   }catch(err2){
+    text=new TextDecoder("utf-8").decode(buffer);
+   }
+  }
+
+  const parsed=parseCSV(text);
+  const result=getCsvMatchingRecords(parsed);
+
+  csvRecords=result.records;
+
+  $("csvStatus").textContent=
+   `CSV読み込み済み：${csvRecords.length}項目`;
+
+  $("csvReport").textContent=
+   `文字コード：UTF-8 / Shift-JIS自動判定\n`+
+   `形式：${result.hasHeader?"ヘッダーあり":"ヘッダーなし"}\n`+
+   `照合対象：${csvRecords.length}件`;
+
+  $("status").textContent="CSVを読み込みました。選択方法を選んでください。";
+
+ }catch(err){
+  $("csvStatus").textContent="CSV読み込みエラー";
+  $("csvReport").textContent=err.message;
+ }
+
+ e.target.value="";
+});
+
+$("csvSelectAdd").onclick=()=>applyCsvSelection(false);
+$("csvSelectReplace").onclick=()=>applyCsvSelection(true);
+
+function applyCsvSelection(replace){
+ if(!csvRecords.length){
+  $("csvReport").textContent="先にCSVを読み込んでください。";
+  return;
+ }
+
+ if(replace)selected.clear();
+
+ let matched=0;
+ let missing=[];
+ let matchedIndexes=new Set();
+
+ for(const record of csvRecords){
+  const found=matchCsvRecord(record);
+
+  if(found.length){
+   found.forEach(x=>matchedIndexes.add(x.index));
+   matched++;
+  }else{
+   missing.push(
+    (record.project?record.project+" / ":"")+record.file
+   );
+  }
+ }
+
+ matchedIndexes.forEach(i=>selected.add(i));
+
+ render();
+
+ $("csvReport").textContent=
+  `CSV照合完了\n`+
+  `照合できたCSV項目：${matched} / ${csvRecords.length}\n`+
+  `選択された素材：${matchedIndexes.size}件\n`+
+  `見つからなかった項目：${missing.length}件\n`+
+  (missing.length?"\n未検出一覧：\n"+missing.join("\n"):"");
+
+ $("status").textContent=
+  `CSV選択完了：${matchedIndexes.size}件を選択しました。`;
+};
+
+/* CSVボタンから読み込み */
+
+$("csvSelectAdd").addEventListener("contextmenu",e=>e.preventDefault());
+
+const csvLabel=document.createElement("button");
+csvLabel.textContent="📂 CSV読み込み";
+csvLabel.className="green";
+csvLabel.onclick=()=>$("csvInput").click();
+
+$("csvSelectAdd").parentElement.insertBefore(
+ csvLabel,$("csvSelectAdd")
+);
+
+/* ブロックプレビュー */
+
+const labels={
+ event_whenflagclicked:"⚑ 緑の旗が押されたとき",
+ event_whenkeypressed:"キーが押されたとき",
+ event_whenthisspriteclicked:"このスプライトがクリックされたとき",
+ event_whenbroadcastreceived:"メッセージを受け取ったとき",
+ motion_movesteps:"歩動かす",
+ motion_turnright:"右に回す",
+ motion_turnleft:"左に回す",
+ motion_gotoxy:"指定したx・y座標へ行く",
+ motion_goto:"指定した場所へ行く",
+ motion_changexby:"x座標を変える",
+ motion_changeyby:"y座標を変える",
+ motion_setx:"x座標を設定する",
+ motion_sety:"y座標を設定する",
+ looks_say:"言う",
+ looks_sayforsecs:"秒間言う",
+ looks_think:"考える",
+ looks_show:"表示する",
+ looks_hide:"隠す",
+ looks_nextcostume:"次のコスチュームにする",
+ looks_switchcostumeto:"コスチュームを切り替える",
+ sound_play:"音を鳴らす",
+ sound_playuntildone:"音を鳴らし終わるまで待つ",
+ sound_stopallsounds:"すべての音を止める",
+ control_wait:"秒待つ",
+ control_repeat:"回繰り返す",
+ control_forever:"ずっと繰り返す",
+ control_if:"もし条件を満たしたら",
+ control_if_else:"もし／でなければ",
+ control_wait_until:"条件まで待つ",
+ control_repeat_until:"条件まで繰り返す",
+ control_stop:"停止する",
+ control_start_as_clone:"クローンされたとき",
+ control_delete_this_clone:"このクローンを削除する",
+ operator_add:"足し算",
+ operator_subtract:"引き算",
+ operator_multiply:"掛け算",
+ operator_divide:"割り算",
+ operator_equals:"等しい",
+ operator_gt:"より大きい",
+ operator_lt:"より小さい",
+ operator_and:"かつ",
+ operator_or:"または",
+ operator_not:"ではない",
+ operator_join:"文字列を結合する",
+ data_setvariableto:"変数を設定する",
+ data_changevariableby:"変数を変える",
+ data_addtolist:"リストに追加する",
+ data_deleteoflist:"リストから削除する",
+ procedures_definition:"カスタムブロック定義"
+};
+
+function fieldVal(b,k){
+ const v=b.fields?.[k];
+ return Array.isArray(v)?String(v[0]??""):String(v??"");
+}
+
+function blockText(b){
+ const op=b.opcode||"不明";
+
+ if(op==="text")return fieldVal(b,"TEXT");
+ if(op==="math_number")return fieldVal(b,"NUM");
+
+ if(op==="event_whenkeypressed"){
+  return "キー「"+fieldVal(b,"KEY_OPTION")+"」が押されたとき";
+ }
+
+ if(op==="event_whenbroadcastreceived"){
+  return "メッセージ「"+fieldVal(b,"BROADCAST_OPTION")+"」を受け取ったとき";
+ }
+
+ let text=labels[op]||"［"+op+"］";
+
+ const fields=Object.entries(b.fields||{})
+  .map(([k,v])=>k+"："+(Array.isArray(v)?v[0]:v))
+  .join(" / ");
+
+ return text+(fields?"（"+fields+"）":"");
+}
+
+function renderChain(id,blocks,visited,depth=0){
+ if(!id||!blocks[id]||depth>20)return "";
+
+ let html="",count=0;
+
+ while(id&&blocks[id]&&count<300){
+  if(visited.has(id)){
+   html+='<div class="script-block">循環参照</div>';
+   break;
+  }
+
+  visited.add(id);
+
+  const b=blocks[id],op=b.opcode||"";
+  const cls=op.startsWith("event_")?"event":
+   op.startsWith("control_")?"control":
+   op.startsWith("operator_")||op.startsWith("sensing_")?"reporter":"";
+
+  html+=`<div class="script-block ${cls}">${esc(blockText(b))}<small>${esc(op)}</small>`;
+
+  for(const slot of ["SUBSTACK","SUBSTACK2"]){
+   const input=b.inputs?.[slot];
+   const childId=Array.isArray(input)?input[1]||input[2]:null;
+
+   if(childId&&blocks[childId]){
+    html+='<div class="script-nested">'+
+     renderChain(childId,blocks,visited,depth+1)+"</div>";
+   }
+  }
+
+  html+="</div>";
+  id=b.next;
+  count++;
+ }
+
+ return html;
+}
+
+function updateScriptProjects(){
+ $("scriptProject").innerHTML=projects.map(p=>
+  `<option value="${esc(p.id)}">${esc(p.file.name)}</option>`
+ ).join("");
+
+ if(!projects.length){
+  $("scriptProject").innerHTML='<option value="">なし</option>';
+  $("targetSelect").innerHTML="";
+  $("scriptPreview").textContent="プロジェクトがありません。";
+  return;
+ }
+
+ renderTargetOptions();
+}
+
+function renderTargetOptions(){
+ const p=projects.find(x=>x.id===$("scriptProject").value)||projects[0];
+
+ $("targetSelect").innerHTML="";
+
+ if(!p?.project){
+  $("targetSelect").innerHTML='<option value="">JSON未解析</option>';
+  $("scriptPreview").textContent=
+   "project.jsonを解析できないため、ブロックプレビューは利用できません。";
+  $("scriptCount").textContent=p?.jsonError||"";
+  return;
+ }
+
+ (p.project.targets||[]).forEach((t,i)=>{
+  const o=document.createElement("option");
+  o.value=i;
+  o.textContent=(t.isStage?"🎭 ":"🐱 ")+(t.name||"名称未設定");
+  $("targetSelect").appendChild(o);
+ });
+
+ renderScripts();
+}
+
+function renderScripts(){
+ const p=projects.find(x=>x.id===$("scriptProject").value);
+ const t=p?.project?.targets?.[Number($("targetSelect").value)];
+
+ if(!t){
+  $("scriptPreview").textContent="ターゲットがありません。";
+  return;
+ }
+
+ const blocks=t.blocks||{};
+
+ const tops=Object.entries(blocks)
+  .filter(([id,b])=>b?.topLevel)
+  .sort((a,b)=>(Number(a[1].y)||0)-(Number(b[1].y)||0));
+
+ $("scriptCount").textContent=
+  `ブロック数：${Object.keys(blocks).length} / スクリプト：${tops.length}`;
+
+ const visited=new Set();
+
+ $("scriptPreview").innerHTML=tops.length?
+  tops.map(([id])=>
+   '<div class="script-target">'+renderChain(id,blocks,visited)+"</div>"
+  ).join(""):'<div class="small">表示できるブロックがありません。</div>';
+}
+
+$("scriptProject").onchange=renderTargetOptions;
+$("targetSelect").onchange=renderScripts;
+
+/* 初期化 */
+
+renderProjects();
+render();
+updateScriptProjects();
+
+</script>
+</body>
+</html>

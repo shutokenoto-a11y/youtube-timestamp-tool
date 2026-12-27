@@ -1,0 +1,560 @@
+﻿
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVG駅名リンク設定ツール CSV版</title>
+<style>
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 1200px;
+  margin: auto;
+  padding: 20px;
+  background: #f5f6f8;
+  color: #222;
+}
+h1 { font-size: 1.5rem; }
+section {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+button, .file-label {
+  display: inline-block;
+  padding: 9px 13px;
+  margin: 3px;
+  border: 1px solid #bbb;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.primary {
+  background: #1769aa;
+  color: white;
+  border-color: #1769aa;
+}
+input[type="text"], input[type="url"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  font: inherit;
+}
+.file-label input { display: none; }
+.muted { color: #666; font-size: .9rem; }
+#status { font-weight: bold; margin-top: 10px; }
+#items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+}
+.item {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  padding: 12px;
+  min-width: 0;
+}
+.item-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.item-title strong { flex: 1; }
+.fields {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.fields label { font-size: .9rem; }
+.fields input { min-width: 0; }
+#filter { max-width: 300px; }
+#preview {
+  max-height: 300px;
+  overflow: auto;
+  background: #fafafa;
+  border: 1px dashed #ccc;
+  padding: 10px;
+}
+#preview svg { max-width: 100%; height: auto; }
+@media(max-width: 600px) {
+  body { padding: 10px; }
+}
+</style>
+</head>
+<body>
+
+<h1>SVG駅名リンク設定ツール</h1>
+<p>SVGから日本語テキストを候補として抽出し、CSV・Excelでリンク設定を編集できます。</p>
+
+<section>
+  <h2>1. SVG読み込み</h2>
+  <label class="file-label">
+    SVGファイルを選択
+    <input type="file" id="svgFile" accept=".svg,.txt,image/svg+xml">
+  </label>
+  <p>
+    <label>リンク先の共通URL</label>
+    <input type="url" id="baseUrl"
+      value="https://sites.google.com/view/imaginary-melody/ekibetsu/japan">
+  </p>
+  <label><input type="checkbox" id="newTab" checked> 新しいタブで開く</label>
+  <div id="status">SVG未読み込み</div>
+  <p class="muted">
+    日本語を含む text 要素を幅広く候補にします。
+    駅名以外も含まれるため、不要な候補はチェックを外してください。
+  </p>
+</section>
+
+<section>
+  <h2>2. CSV編集</h2>
+  <button id="exportCsv" disabled>CSVを書き出す</button>
+  <label class="file-label">
+    編集済みCSVを読み込む
+    <input type="file" id="csvFile" accept=".csv,text/csv">
+  </label>
+  <button id="selectAll" disabled>全選択</button>
+  <button id="selectNone" disabled>全解除</button>
+  <button id="exportSvg" class="primary" disabled>リンク付きSVGを書き出す</button>
+  <p class="muted">
+    CSV列：id, station_name, slug, url, enabled, target_new_tab<br>
+    id列は変更しないでください。駅名・スラッグ・URL・enabledを編集できます。
+    enabled と target_new_tab は TRUE / FALSE で指定します。
+  </p>
+  <div id="csvStatus" class="muted"></div>
+</section>
+
+<section>
+  <h2>3. SVGプレビュー</h2>
+  <div id="preview" class="muted">SVGを読み込むとプレビューされます。</div>
+</section>
+
+<section>
+  <h2>4. 候補一覧</h2>
+  <input type="text" id="filter" placeholder="駅名・スラッグ・URLで検索">
+  <div id="items"></div>
+</section>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+  let sourceDoc = null;
+  let candidates = [];
+  let outputName = "linked.svg";
+
+  function cleanText(value) {
+    return (value || "")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function hasJapanese(value) {
+    return /[ぁ-ゖァ-ヺ一-龯々〆ヵヶ]/u.test(value || "");
+  }
+
+  function slugify(value) {
+    return cleanText(value)
+      .normalize("NFKC")
+      .replace(/[（(].*?[）)]/g, "")
+      .replace(/[・･]/g, "-")
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  function defaultUrl(slug) {
+    const base = $("baseUrl").value.trim().replace(/\/+$/, "");
+    return base + (slug ? "/" + encodeURIComponent(slug) : "");
+  }
+
+  function setStatus(message) {
+    $("status").textContent = message;
+  }
+
+  $("svgFile").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const text = await file.text();
+    const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+
+    if (doc.querySelector("parsererror")) {
+      setStatus("SVGの解析に失敗しました。ファイル形式を確認してください。");
+      return;
+    }
+
+    sourceDoc = doc;
+    outputName = file.name.replace(/\.svg$/i, "") + "-linked.svg";
+
+    const allTexts = [...doc.querySelectorAll("text")];
+
+    candidates = allTexts
+      .map((element, textIndex) => ({
+        element,
+        textIndex,
+        station_name: cleanText(element.textContent)
+      }))
+      .filter(item => hasJapanese(item.station_name))
+      .map(item => {
+        const slug = slugify(item.station_name);
+        return {
+          id: "t" + String(item.textIndex + 1).padStart(5, "0"),
+          station_name: item.station_name,
+          slug,
+          url: defaultUrl(slug),
+          enabled: true,
+          target_new_tab: $("newTab").checked,
+          textIndex: item.textIndex
+        };
+      });
+
+    $("preview").replaceChildren(doc.documentElement.cloneNode(true));
+
+    $("exportCsv").disabled = false;
+    $("selectAll").disabled = false;
+    $("selectNone").disabled = false;
+    $("exportSvg").disabled = false;
+
+    render();
+
+    setStatus(
+      file.name + "：text要素 " + allTexts.length +
+      " 個中、日本語候補 " + candidates.length + " 件"
+    );
+  });
+
+  function render() {
+    const filter = cleanText($("filter").value).toLowerCase();
+    const host = $("items");
+    host.replaceChildren();
+
+    const shown = candidates.filter(c =>
+      [c.station_name, c.slug, c.url, c.id]
+        .join(" ").toLowerCase().includes(filter)
+    );
+
+    for (const c of shown) {
+      const card = document.createElement("div");
+      card.className = "item";
+
+      const heading = document.createElement("div");
+      heading.className = "item-title";
+
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = c.enabled;
+      check.setAttribute("aria-label", "リンク対象");
+      check.addEventListener("change", () => {
+        c.enabled = check.checked;
+        updateCount();
+      });
+
+      const title = document.createElement("strong");
+      title.textContent = c.station_name || "(空の駅名)";
+
+      const id = document.createElement("span");
+      id.className = "muted";
+      id.textContent = c.id;
+
+      const titleWrap = document.createElement("div");
+      titleWrap.style.flex = "1";
+      titleWrap.append(title, document.createElement("br"), id);
+
+      heading.append(check, titleWrap);
+      card.append(heading);
+
+      const fields = document.createElement("div");
+      fields.className = "fields";
+
+      addField(fields, "スラッグ", c, "slug");
+      addField(fields, "リンク先URL", c, "url");
+
+      const tabLabel = document.createElement("label");
+      tabLabel.textContent = "新しいタブ";
+
+      const tab = document.createElement("input");
+      tab.type = "checkbox";
+      tab.checked = c.target_new_tab;
+      tab.addEventListener("change", () => {
+        c.target_new_tab = tab.checked;
+      });
+
+      fields.append(tabLabel, tab);
+      card.append(fields);
+      host.append(card);
+    }
+
+    updateCount();
+  }
+
+  function addField(host, labelText, candidate, key) {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = candidate[key] || "";
+    input.addEventListener("input", () => {
+      candidate[key] = input.value;
+      updateCount();
+    });
+
+    host.append(label, input);
+  }
+
+  function updateCount() {
+    $("csvStatus").textContent =
+      "全 " + candidates.length + " 件 / リンク対象 " +
+      candidates.filter(c => c.enabled).length + " 件";
+  }
+
+  $("filter").addEventListener("input", render);
+
+  $("selectAll").addEventListener("click", () => {
+    candidates.forEach(c => c.enabled = true);
+    render();
+  });
+
+  $("selectNone").addEventListener("click", () => {
+    candidates.forEach(c => c.enabled = false);
+    render();
+  });
+
+  $("baseUrl").addEventListener("change", () => {
+    candidates.forEach(c => {
+      c.url = defaultUrl(c.slug);
+    });
+    render();
+  });
+
+  $("newTab").addEventListener("change", () => {
+    candidates.forEach(c => {
+      c.target_new_tab = $("newTab").checked;
+    });
+    render();
+  });
+
+  function csvEscape(value) {
+    const text = String(value ?? "");
+    return /[",\r\n]/.test(text)
+      ? '"' + text.replace(/"/g, '""') + '"'
+      : text;
+  }
+
+  function makeCsv(rows) {
+    return "\uFEFF" + rows
+      .map(row => row.map(csvEscape).join(","))
+      .join("\r\n");
+  }
+
+  function download(content, name, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  const CSV_COLUMNS = [
+    "id", "station_name", "slug", "url", "enabled", "target_new_tab"
+  ];
+
+  $("exportCsv").addEventListener("click", () => {
+    const rows = [
+      CSV_COLUMNS,
+      ...candidates.map(c =>
+        CSV_COLUMNS.map(key => c[key] ?? "")
+      )
+    ];
+
+    download(
+      makeCsv(rows),
+      outputName.replace(/-linked\.svg$/i, "") + ".csv",
+      "text/csv;charset=utf-8"
+    );
+  });
+
+  // CSV parser: handles quoted fields, commas, and line breaks.
+  function parseCsv(text) {
+    text = text.replace(/^\uFEFF/, "");
+
+    const rows = [];
+    let row = [];
+    let field = "";
+    let quoted = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+
+      if (quoted) {
+        if (ch === '"' && text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else if (ch === '"') {
+          quoted = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"' && field === "") {
+        quoted = true;
+      } else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\n") {
+        row.push(field.replace(/\r$/, ""));
+        rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+
+    if (field.length || row.length) {
+      row.push(field.replace(/\r$/, ""));
+      rows.push(row);
+    }
+
+    if (!rows.length) return [];
+
+    const headers = rows.shift().map(h => h.trim());
+
+    return rows
+      .filter(r => r.some(v => v !== ""))
+      .map(r => {
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = r[i] ?? "");
+        return obj;
+      });
+  }
+
+  function csvBool(value, fallback) {
+    if (value === undefined || value === "") return fallback;
+    return /^(true|1|yes|y)$/i.test(String(value).trim());
+  }
+
+  $("csvFile").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const rows = parseCsv(await file.text());
+      const byId = new Map(
+        rows.map(row => [String(row.id || "").trim(), row])
+      );
+
+      let updated = 0;
+      let missing = 0;
+
+      for (const c of candidates) {
+        const row = byId.get(c.id);
+
+        if (!row) {
+          missing++;
+          continue;
+        }
+
+        if (row.station_name !== undefined)
+          c.station_name = row.station_name;
+
+        if (row.slug !== undefined)
+          c.slug = row.slug;
+
+        if (row.url !== undefined)
+          c.url = row.url;
+
+        c.enabled = csvBool(row.enabled, c.enabled);
+        c.target_new_tab = csvBool(row.target_new_tab, c.target_new_tab);
+        updated++;
+      }
+
+      render();
+
+      $("csvStatus").textContent =
+        "CSV反映：" + updated + " 件更新、" +
+        missing + " 件はID不一致のため未変更。";
+    } catch (error) {
+      $("csvStatus").textContent =
+        "CSV読み込みエラー：" + error.message;
+    }
+
+    event.target.value = "";
+  });
+
+  $("exportSvg").addEventListener("click", () => {
+    if (!sourceDoc) return;
+
+    // Clone the original SVG so the loaded source is never modified.
+    const outputDoc = sourceDoc.cloneNode(true);
+    const allTexts = [...outputDoc.querySelectorAll("text")];
+
+    let linked = 0;
+    let skipped = 0;
+
+    for (const c of candidates) {
+      if (!c.enabled) continue;
+
+      const textElement = allTexts[c.textIndex];
+
+      if (!textElement || !c.url.trim()) {
+        skipped++;
+        continue;
+      }
+
+      // Never create nested anchors.
+      let anchor = textElement.closest("a");
+
+      if (!anchor) {
+        anchor = outputDoc.createElementNS(SVG_NS, "a");
+        textElement.parentNode.insertBefore(anchor, textElement);
+        anchor.appendChild(textElement);
+      }
+
+      anchor.setAttribute("href", c.url.trim());
+      anchor.setAttributeNS(XLINK_NS, "xlink:href", c.url.trim());
+
+      if (c.target_new_tab) {
+        anchor.setAttribute("target", "_blank");
+        anchor.setAttribute("rel", "noopener noreferrer");
+      } else {
+        anchor.setAttribute("target", "_self");
+        anchor.removeAttribute("rel");
+      }
+
+      linked++;
+    }
+
+    const result = new XMLSerializer().serializeToString(outputDoc);
+
+    download(
+      '<?xml version="1.0" encoding="UTF-8"?>\n' + result,
+      outputName,
+      "image/svg+xml;charset=utf-8"
+    );
+
+    $("csvStatus").textContent =
+      "SVG出力：" + linked + " 件リンク化、" +
+      skipped + " 件スキップ。";
+  });
+})();
+</script>
+</body>
+</html>

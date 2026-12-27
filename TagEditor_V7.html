@@ -1,0 +1,4261 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>MP3一括タグ編集ツール</title>
+
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #f4f4f4;
+    color: #222;
+    font-family:
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        "Noto Sans JP",
+        sans-serif;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+    background: #fff;
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 3px 15px rgba(0,0,0,.08);
+}
+
+h1 {
+    margin-top: 0;
+}
+
+h2 {
+    margin-top: 30px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #ddd;
+}
+
+.description {
+    color: #666;
+    font-size: .9rem;
+}
+
+.notice {
+    margin-top: 14px;
+    padding: 12px;
+    background: #fff7d6;
+    border-radius: 8px;
+    font-size: .9rem;
+    line-height: 1.6;
+}
+
+label {
+    display: block;
+    margin-top: 16px;
+    margin-bottom: 6px;
+    font-weight: 700;
+}
+
+input[type="file"],
+input[type="text"],
+input[type="number"],
+select,
+textarea,
+button {
+    width: 100%;
+    font: inherit;
+}
+
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+    padding: 10px;
+    border: 1px solid #bbb;
+    border-radius: 8px;
+    background: #fff;
+}
+
+input[type="file"] {
+    padding: 8px 0;
+}
+
+textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+button {
+    margin-top: 12px;
+    padding: 13px;
+    border: 0;
+    border-radius: 10px;
+    background: #222;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: #666;
+}
+
+button.small-button {
+    width: auto;
+    margin-top: 0;
+    padding: 8px 12px;
+    font-size: .85rem;
+}
+
+button.preview-button {
+    background: #444;
+}
+
+button.stop-button {
+    background: #a33;
+}
+
+button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.cover-preview {
+    width: 180px;
+    height: 180px;
+    margin-top: 10px;
+    border-radius: 10px;
+    background: #eee;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #888;
+}
+
+.cover-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.song-list {
+    margin-top: 20px;
+}
+
+.song {
+    padding: 16px;
+    margin-bottom: 14px;
+    background: #f7f7f7;
+    border-radius: 12px;
+    border: 1px solid #ddd;
+    transition: .15s;
+}
+
+.song.dragging {
+    opacity: .45;
+}
+
+.song.drag-over {
+    border: 2px dashed #555;
+    background: #eee;
+}
+
+.song-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.song-number {
+    min-width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #222;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+}
+
+.song-name {
+    flex: 1;
+    font-weight: 700;
+    word-break: break-all;
+}
+
+.drag-handle {
+    cursor: grab;
+    font-size: 1.2rem;
+    user-select: none;
+}
+
+.drag-handle:active {
+    cursor: grabbing;
+}
+
+.song-type {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #e5e5e5;
+    font-size: .8rem;
+}
+
+.file-correction {
+    margin-top: 5px;
+    color: #16733b;
+    font-size: .8rem;
+    word-break: break-all;
+}
+
+.preview-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0 14px;
+}
+
+.preview-time {
+    color: #666;
+    font-size: .85rem;
+}
+
+.song-grid {
+    display: grid;
+    grid-template-columns: 1fr 120px;
+    gap: 12px;
+}
+
+.song-grid label {
+    margin-top: 0;
+}
+
+.output-name {
+    margin-top: 12px;
+}
+
+.special-settings {
+    margin-top: 18px;
+    padding: 14px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+}
+
+.special-settings summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.special-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.song-cover-preview {
+    width: 120px;
+    height: 120px;
+    margin-top: 8px;
+    background: #eee;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #888;
+    font-size: .8rem;
+}
+
+.song-cover-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.progress {
+    margin-top: 12px;
+    height: 10px;
+    background: #ddd;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #222;
+    transition: width .2s;
+}
+
+#status {
+    margin-top: 18px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #eee;
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+
+.file-info {
+    margin-top: 8px;
+    color: #666;
+    font-size: .9rem;
+}
+
+.button-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.csv-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+}
+
+.global-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.small {
+    font-size: .85rem;
+    color: #666;
+}
+
+@media (max-width: 600px) {
+
+    body {
+        padding: 10px;
+    }
+
+    .container {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .song-grid,
+    .special-grid,
+    .button-row,
+    .csv-row,
+    .global-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .song-header {
+        align-items: flex-start;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🎵 MP3一括タグ編集ツール</h1>
+
+<p class="description">
+MP3・WAV・M4Aを複数選択し、タグ情報をまとめて設定できます。<br>
+WAV / M4AはMP3へ変換して出力します。
+</p>
+
+<div class="notice">
+🔒 <strong>ブラウザ内処理</strong><br>
+音声ファイルを外部サーバーへアップロードしません。<br>
+複数ファイルは<strong>1ファイルずつ順番に処理</strong>します。<br>
+入力済みの設定は、ファイルの再選択や出力操作では消えません。<br>
+ファイルの中身を判定し、拡張子が違う場合は自動修正します。
+</div>
+
+
+<!-- =====================================================
+     ファイル
+===================================================== -->
+
+<h2>🎵 音声ファイル</h2>
+
+<input
+    id="mp3Files"
+    type="file"
+    accept="
+        audio/*,
+        .mp3,
+        .wav,
+        .m4a,
+        audio/mpeg,
+        audio/wav,
+        audio/mp4,
+        audio/x-m4a
+    "
+    multiple
+>
+
+<div id="fileCount" class="file-info">
+    MP3 / WAV / M4A 未選択
+</div>
+
+
+<!-- =====================================================
+     変換設定
+===================================================== -->
+
+<h2>🔄 変換設定</h2>
+
+<label for="bitrate">
+🎚️ MP3ビットレート
+</label>
+
+<select id="bitrate">
+    <option value="128">128 kbps</option>
+    <option value="192">192 kbps</option>
+    <option value="256" selected>256 kbps</option>
+    <option value="320">320 kbps</option>
+</select>
+
+
+<!-- =====================================================
+     共通設定
+===================================================== -->
+
+<h2>⚙️ 共通設定</h2>
+
+<p class="small">
+ここで設定した値は、曲ごとの個別設定が空欄の場合に使用されます。
+</p>
+
+<label for="commonArtist">
+👤 アーティスト
+</label>
+
+<input
+    id="commonArtist"
+    type="text"
+    placeholder="例：金町の民"
+>
+
+<label for="commonAlbum">
+💿 アルバム名
+</label>
+
+<input
+    id="commonAlbum"
+    type="text"
+    placeholder="例：京葉電鉄西日本 関西空港駅"
+>
+
+<label for="commonYear">
+📅 年
+</label>
+
+<input
+    id="commonYear"
+    type="text"
+    inputmode="numeric"
+    placeholder="例：2026"
+>
+
+<label for="commonGenre">
+🎼 ジャンル
+</label>
+
+<input
+    id="commonGenre"
+    type="text"
+    placeholder="例：Station Melody"
+>
+
+<label for="commonStation">
+🚉 使用駅・メモ
+</label>
+
+<textarea
+    id="commonStation"
+    placeholder="例：関西空港駅 1番線"
+></textarea>
+
+<label for="commonComment">
+📝 コメント
+</label>
+
+<textarea
+    id="commonComment"
+    placeholder="例：京葉電鉄西日本 関西空港駅"
+></textarea>
+
+<label for="coverFile">
+🖼️ 共通カバー画像
+</label>
+
+<input
+    id="coverFile"
+    type="file"
+    accept="image/jpeg,image/png"
+>
+
+<div
+    id="coverPreview"
+    class="cover-preview"
+>
+    画像なし
+</div>
+
+
+<!-- =====================================================
+     CSV
+===================================================== -->
+
+<h2>📋 設定CSV</h2>
+
+<p class="small">
+現在のファイル・共通設定・曲ごとの設定をCSVとして保存できます。<br>
+CSVを読み込むと、現在選択中のファイルに対応する設定を復元します。<br>
+テンプレートは音声ファイルを選択していない状態でもダウンロードできます。
+</p>
+
+<div class="csv-row">
+
+    <button
+        id="exportCsvButton"
+        class="secondary"
+    >
+        📤 設定をCSV出力
+    </button>
+
+    <button
+        id="importCsvButton"
+        class="secondary"
+    >
+        📥 CSVから設定を読み込み
+    </button>
+
+    <button
+        id="templateCsvButton"
+        class="secondary"
+    >
+        📄 CSVテンプレート
+    </button>
+
+</div>
+
+<input
+    id="csvFile"
+    type="file"
+    accept=".csv,text/csv"
+    style="display:none;"
+>
+
+
+<!-- =====================================================
+     曲一覧
+===================================================== -->
+
+<h2>🎵 曲ごとの設定</h2>
+
+<p class="small">
+☰ をドラッグすると曲順を変更できます。<br>
+「▶️ 試聴」から各曲をその場で試聴できます。<br>
+「個別タグ設定」では、その曲だけアーティスト・アルバム名・年・ジャンル・メモ・画像などを変更できます。
+</p>
+
+<div
+    id="songList"
+    class="song-list"
+>
+ファイルを選択すると、ここに曲一覧が表示されます。
+</div>
+
+
+<!-- =====================================================
+     出力
+===================================================== -->
+
+<h2>💾 出力</h2>
+
+<div class="global-actions">
+
+    <button
+        id="outputButton"
+        disabled
+    >
+        🎵 全部MP3を出力
+    </button>
+
+    <button
+        id="resetButton"
+        class="secondary"
+        disabled
+    >
+        🔄 入力をリセット
+    </button>
+
+</div>
+
+<div class="progress">
+    <div
+        id="progressBar"
+        class="progress-bar"
+    ></div>
+</div>
+
+<div id="status">
+ファイルを選択してください。
+</div>
+
+<p class="small">
+※スマホでの大量ダウンロード対策として、1ファイルずつ処理します。
+</p>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   状態
+========================================================= */
+
+let songs = [];
+
+let isProcessing = false;
+
+let currentAudio = null;
+let currentPreviewIndex = -1;
+
+let coverObjectURL = null;
+
+let draggedIndex = -1;
+
+
+/* =========================================================
+   DOM
+========================================================= */
+
+const mp3Files =
+    document.getElementById("mp3Files");
+
+const fileCount =
+    document.getElementById("fileCount");
+
+const songList =
+    document.getElementById("songList");
+
+const outputButton =
+    document.getElementById("outputButton");
+
+const resetButton =
+    document.getElementById("resetButton");
+
+const progressBar =
+    document.getElementById("progressBar");
+
+const status =
+    document.getElementById("status");
+
+const coverFile =
+    document.getElementById("coverFile");
+
+const coverPreview =
+    document.getElementById("coverPreview");
+
+const csvFile =
+    document.getElementById("csvFile");
+
+
+/* =========================================================
+   HTMLエスケープ
+========================================================= */
+
+function escapeHTML(text) {
+
+    return String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+
+/* =========================================================
+   ファイル名
+========================================================= */
+
+function getBaseName(filename) {
+
+    return String(filename || "")
+        .replace(/\.[^/.]+$/, "");
+}
+
+
+function safeFilename(filename) {
+
+    return String(filename || "")
+        .replace(/[\\/:*?"<>|]/g, "_")
+        .trim();
+}
+
+
+/* =========================================================
+   音声形式の判定
+   ファイル名ではなくファイルの中身を確認する
+========================================================= */
+
+function readAscii(data, start, length) {
+
+    let result = "";
+
+    for (
+        let i = start;
+        i < start + length && i < data.length;
+        i++
+    ) {
+
+        result +=
+            String.fromCharCode(data[i]);
+    }
+
+    return result;
+}
+
+
+function isMP3Frame(data, offset) {
+
+    if (offset + 3 >= data.length) {
+        return false;
+    }
+
+    const b1 = data[offset];
+    const b2 = data[offset + 1];
+    const b3 = data[offset + 2];
+
+    /*
+     * MPEG Audio frame sync
+     */
+
+    if (
+        b1 !== 0xFF ||
+        (b2 & 0xE0) !== 0xE0
+    ) {
+        return false;
+    }
+
+    /*
+     * MPEG version / Layer
+     */
+
+    const version =
+        (b2 >> 3) & 0x03;
+
+    const layer =
+        (b2 >> 1) & 0x03;
+
+    if (
+        version === 1 ||
+        layer === 0
+    ) {
+        return false;
+    }
+
+    /*
+     * Bitrate index
+     */
+
+    const bitrateIndex =
+        (b3 >> 4) & 0x0F;
+
+    if (
+        bitrateIndex === 0 ||
+        bitrateIndex === 15
+    ) {
+        return false;
+    }
+
+    /*
+     * Sample rate index
+     */
+
+    const sampleRateIndex =
+        (b3 >> 2) & 0x03;
+
+    if (sampleRateIndex === 3) {
+        return false;
+    }
+
+    return true;
+}
+
+
+function detectMP3(data) {
+
+    /*
+     * ID3v2タグがある場合はその後ろを確認
+     */
+
+    let start = 0;
+
+    if (
+        data.length >= 10 &&
+        readAscii(data, 0, 3) === "ID3"
+    ) {
+
+        const size =
+
+            ((data[6] & 0x7F) << 21) |
+            ((data[7] & 0x7F) << 14) |
+            ((data[8] & 0x7F) << 7) |
+            (data[9] & 0x7F);
+
+        start =
+            10 + size;
+
+        /*
+         * ID3フッター
+         */
+
+        if (
+            (data[5] & 0x10) !== 0
+        ) {
+
+            start += 10;
+        }
+    }
+
+    /*
+     * 先頭付近からMPEGフレームを探す
+     */
+
+    const limit =
+        Math.min(
+            data.length - 3,
+            start + 65536
+        );
+
+    for (
+        let i = start;
+        i < limit;
+        i++
+    ) {
+
+        if (isMP3Frame(data, i)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+function detectWAV(data) {
+
+    if (data.length < 12) {
+        return false;
+    }
+
+    const riff =
+        readAscii(data, 0, 4);
+
+    const wave =
+        readAscii(data, 8, 4);
+
+    return (
+        riff === "RIFF" &&
+        wave === "WAVE"
+    );
+}
+
+
+function detectM4A(data) {
+
+    if (data.length < 12) {
+        return false;
+    }
+
+    /*
+     * ISO Base Media File Format
+     * ftyp boxを確認
+     */
+
+    const ftyp =
+        readAscii(data, 4, 4);
+
+    if (ftyp !== "ftyp") {
+        return false;
+    }
+
+    const majorBrand =
+        readAscii(data, 8, 4);
+
+    const compatibleBrands = [];
+
+    /*
+     * ftypのcompatible brandsを取得
+     */
+
+    for (
+        let i = 16;
+        i + 4 <= data.length && i < 128;
+        i += 4
+    ) {
+
+        compatibleBrands.push(
+            readAscii(data, i, 4)
+        );
+    }
+
+    const brands = [
+        majorBrand,
+        ...compatibleBrands
+    ];
+
+    const supportedBrands = [
+
+        "M4A ",
+        "M4B ",
+        "M4P ",
+        "isom",
+        "iso2",
+        "mp41",
+        "mp42",
+        "M4V ",
+        "MSNV"
+
+    ];
+
+    return brands.some(
+        brand =>
+            supportedBrands.includes(brand)
+    );
+}
+
+
+/*
+ * ファイル内容から形式を判定
+ */
+
+async function detectAudioFormat(file) {
+
+    const buffer =
+        await file
+            .slice(
+                0,
+                Math.min(file.size, 1024 * 1024)
+            )
+            .arrayBuffer();
+
+    const data =
+        new Uint8Array(buffer);
+
+    if (detectWAV(data)) {
+        return "WAV";
+    }
+
+    if (detectMP3(data)) {
+        return "MP3";
+    }
+
+    if (detectM4A(data)) {
+        return "M4A";
+    }
+
+    return null;
+}
+
+
+/* =========================================================
+   拡張子自動修正
+========================================================= */
+
+function getExtension(type) {
+
+    switch (type) {
+
+        case "MP3":
+            return ".mp3";
+
+        case "WAV":
+            return ".wav";
+
+        case "M4A":
+            return ".m4a";
+
+        default:
+            return "";
+    }
+}
+
+
+function getMimeType(type) {
+
+    switch (type) {
+
+        case "MP3":
+            return "audio/mpeg";
+
+        case "WAV":
+            return "audio/wav";
+
+        case "M4A":
+            return "audio/mp4";
+
+        default:
+            return "application/octet-stream";
+    }
+}
+
+
+function correctFileExtension(file, type) {
+
+    const extension =
+        getExtension(type);
+
+    if (!extension) {
+        return file;
+    }
+
+    const currentName =
+        file.name;
+
+    const expectedName =
+        getBaseName(currentName) +
+        extension;
+
+    /*
+     * すでに正しい拡張子ならそのまま
+     */
+
+    if (
+        currentName.toLowerCase() ===
+        expectedName.toLowerCase()
+    ) {
+
+        return file;
+    }
+
+    /*
+     * 拡張子だけを修正したFileを作成
+     */
+
+    return new File(
+        [file],
+        expectedName,
+        {
+            type:
+                file.type ||
+                getMimeType(type),
+
+            lastModified:
+                file.lastModified
+        }
+    );
+}
+
+
+/* =========================================================
+   CSVエスケープ
+========================================================= */
+
+function csvEscape(value) {
+
+    const text =
+        String(value ?? "");
+
+    if (
+        text.includes(",") ||
+        text.includes('"') ||
+        text.includes("\n") ||
+        text.includes("\r")
+    ) {
+
+        return '"' +
+            text.replace(/"/g, '""') +
+            '"';
+    }
+
+    return text;
+}
+
+
+/* =========================================================
+   CSVパーサー
+   改行入りフィールド対応
+========================================================= */
+
+function parseCSV(text) {
+
+    text =
+        String(text ?? "")
+            .replace(/^\uFEFF/, "");
+
+    const rows = [];
+
+    let row = [];
+    let field = "";
+
+    let insideQuotes = false;
+
+    for (
+        let i = 0;
+        i < text.length;
+        i++
+    ) {
+
+        const char = text[i];
+
+        if (char === '"') {
+
+            if (
+                insideQuotes &&
+                text[i + 1] === '"'
+            ) {
+
+                field += '"';
+                i++;
+
+            } else {
+
+                insideQuotes =
+                    !insideQuotes;
+            }
+
+            continue;
+        }
+
+        if (
+            char === "," &&
+            !insideQuotes
+        ) {
+
+            row.push(field);
+            field = "";
+
+            continue;
+        }
+
+        if (
+            (char === "\r" || char === "\n") &&
+            !insideQuotes
+        ) {
+
+            row.push(field);
+            field = "";
+
+            if (
+                row.length > 1 ||
+                row[0] !== ""
+            ) {
+
+                rows.push(row);
+            }
+
+            row = [];
+
+            if (
+                char === "\r" &&
+                text[i + 1] === "\n"
+            ) {
+                i++;
+            }
+
+            continue;
+        }
+
+        field += char;
+    }
+
+    if (
+        field.length > 0 ||
+        row.length > 0
+    ) {
+
+        row.push(field);
+
+        if (
+            row.length > 1 ||
+            row[0] !== ""
+        ) {
+
+            rows.push(row);
+        }
+    }
+
+    return rows;
+}
+
+
+/* =========================================================
+   CSVヘッダー
+   テンプレートと通常出力で共通利用
+========================================================= */
+
+function getCSVHeaders() {
+
+    return [
+
+        "動画/音声ファイル名",
+
+        "タイトル",
+        "Track",
+        "出力ファイル名",
+
+        "曲別アーティスト",
+        "曲別アルバム",
+        "曲別年",
+        "曲別ジャンル",
+        "曲別使用駅・メモ",
+        "曲別コメント",
+        "曲別カバー画像名",
+
+        "共通アーティスト",
+        "共通アルバム",
+        "共通年",
+        "共通ジャンル",
+        "共通使用駅・メモ",
+        "共通コメント",
+
+        "ビットレート"
+
+    ];
+}
+
+
+/* =========================================================
+   共通設定
+========================================================= */
+
+function getCommonSettings() {
+
+    return {
+
+        artist:
+            document
+                .getElementById("commonArtist")
+                .value
+                .trim(),
+
+        album:
+            document
+                .getElementById("commonAlbum")
+                .value
+                .trim(),
+
+        year:
+            document
+                .getElementById("commonYear")
+                .value
+                .trim(),
+
+        genre:
+            document
+                .getElementById("commonGenre")
+                .value
+                .trim(),
+
+        station:
+            document
+                .getElementById("commonStation")
+                .value
+                .trim(),
+
+        comment:
+            document
+                .getElementById("commonComment")
+                .value
+                .trim(),
+
+        cover:
+            coverFile.files[0] || null
+    };
+}
+
+
+function getCommonTextSettings() {
+
+    return {
+
+        artist:
+            document
+                .getElementById("commonArtist")
+                .value,
+
+        album:
+            document
+                .getElementById("commonAlbum")
+                .value,
+
+        year:
+            document
+                .getElementById("commonYear")
+                .value,
+
+        genre:
+            document
+                .getElementById("commonGenre")
+                .value,
+
+        station:
+            document
+                .getElementById("commonStation")
+                .value,
+
+        comment:
+            document
+                .getElementById("commonComment")
+                .value
+    };
+}
+
+
+/* =========================================================
+   曲データ生成
+========================================================= */
+
+function createSong(
+    file,
+    index,
+    oldSong = null,
+    detectedType = "MP3",
+    originalName = file.name
+) {
+
+    const base =
+        getBaseName(file.name);
+
+    return {
+
+        file: file,
+
+        /*
+         * CSV照合用に元のファイル名を保持
+         */
+
+        originalName:
+            oldSong?.originalName ??
+            originalName,
+
+        /*
+         * 実際に検出した音声形式
+         */
+
+        detectedType:
+            detectedType,
+
+        title:
+            oldSong?.title ??
+            base,
+
+        track:
+            oldSong?.track ??
+            String(index + 1),
+
+        output:
+            oldSong?.output ??
+            (safeFilename(base) + ".mp3"),
+
+        /*
+         * 個別タグ設定
+         */
+
+        specialArtist:
+            oldSong?.specialArtist ??
+            "",
+
+        specialAlbum:
+            oldSong?.specialAlbum ??
+            "",
+
+        specialYear:
+            oldSong?.specialYear ??
+            "",
+
+        specialGenre:
+            oldSong?.specialGenre ??
+            "",
+
+        specialStation:
+            oldSong?.specialStation ??
+            "",
+
+        specialComment:
+            oldSong?.specialComment ??
+            "",
+
+        specialCover:
+            oldSong?.specialCover ??
+            null,
+
+        specialCoverName:
+            oldSong?.specialCoverName ??
+            ""
+    };
+}
+
+
+/* =========================================================
+   現在の曲カード → songsへ反映
+========================================================= */
+
+function readSongSettings() {
+
+    const cards =
+        Array.from(
+            document.querySelectorAll(".song")
+        );
+
+    cards.forEach(card => {
+
+        const index =
+            Number(card.dataset.index);
+
+        const song =
+            songs[index];
+
+        if (!song) {
+            return;
+        }
+
+        const get =
+            selector =>
+                card.querySelector(selector);
+
+        const title =
+            get(".song-title");
+
+        const track =
+            get(".song-track");
+
+        const output =
+            get(".song-output");
+
+        const artist =
+            get(".song-special-artist");
+
+        const album =
+            get(".song-special-album");
+
+        const year =
+            get(".song-special-year");
+
+        const genre =
+            get(".song-special-genre");
+
+        const station =
+            get(".song-special-station");
+
+        const comment =
+            get(".song-special-comment");
+
+        if (title) {
+            song.title =
+                title.value;
+        }
+
+        if (track) {
+            song.track =
+                track.value;
+        }
+
+        if (output) {
+            song.output =
+                output.value;
+        }
+
+        if (artist) {
+            song.specialArtist =
+                artist.value;
+        }
+
+        if (album) {
+            song.specialAlbum =
+                album.value;
+        }
+
+        if (year) {
+            song.specialYear =
+                year.value;
+        }
+
+        if (genre) {
+            song.specialGenre =
+                genre.value;
+        }
+
+        if (station) {
+            song.specialStation =
+                station.value;
+        }
+
+        if (comment) {
+            song.specialComment =
+                comment.value;
+        }
+    });
+}
+
+
+/* =========================================================
+   曲一覧描画
+========================================================= */
+
+function renderSongs() {
+
+    stopPreview();
+
+    songList.innerHTML = "";
+
+    if (!songs.length) {
+
+        songList.textContent =
+            "ファイルを選択すると、ここに曲一覧が表示されます。";
+
+        outputButton.disabled = true;
+        resetButton.disabled = true;
+
+        fileCount.textContent =
+            "MP3 / WAV / M4A 未選択";
+
+        return;
+    }
+
+    fileCount.textContent =
+        songs.length +
+        "個のファイルを選択中";
+
+    songs.forEach(
+        (song, index) => {
+
+            const div =
+                document.createElement("div");
+
+            div.className = "song";
+
+            div.draggable = true;
+
+            div.dataset.index =
+                index;
+
+            const type =
+                song.detectedType;
+
+            const coverName =
+                song.specialCover
+                    ? song.specialCover.name
+                    : (
+                        song.specialCoverName ||
+                        "共通画像を使用"
+                    );
+
+            const extensionChanged =
+                song.originalName.toLowerCase() !==
+                song.file.name.toLowerCase();
+
+            div.innerHTML = `
+
+                <div class="song-header">
+
+                    <div class="song-number">
+                        ${index + 1}
+                    </div>
+
+                    <div class="song-name">
+                        ${escapeHTML(song.file.name)}
+                    </div>
+
+                    <div
+                        class="drag-handle"
+                        title="ドラッグして並べ替え"
+                    >
+                        ☰
+                    </div>
+
+                </div>
+
+                <div class="song-type">
+                    ${escapeHTML(type)}
+                    ${type !== "MP3"
+                        ? " → MP3"
+                        : ""}
+                </div>
+
+                ${
+                    extensionChanged
+                    ? `
+                        <div class="file-correction">
+                            ✓ 拡張子を自動修正しました
+                            <br>
+                            元の名前：${escapeHTML(song.originalName)}
+                        </div>
+                    `
+                    : ""
+                }
+
+                <!-- ==============================
+                     試聴
+                =============================== -->
+
+                <div class="preview-area">
+
+                    <button
+                        type="button"
+                        class="small-button preview-button"
+                        data-preview="${index}"
+                    >
+                        ▶️ 試聴
+                    </button>
+
+                    <span
+                        class="preview-time"
+                        data-preview-time="${index}"
+                    >
+                        再生停止中
+                    </span>
+
+                </div>
+
+                <!-- ==============================
+                     基本曲情報
+                =============================== -->
+
+                <div class="song-grid">
+
+                    <div>
+
+                        <label>
+                            🎵 タイトル
+                        </label>
+
+                        <input
+                            type="text"
+                            class="song-title"
+                            value="${escapeHTML(song.title)}"
+                        >
+
+                    </div>
+
+                    <div>
+
+                        <label>
+                            🔢 Track
+                        </label>
+
+                        <input
+                            type="number"
+                            class="song-track"
+                            min="1"
+                            value="${escapeHTML(song.track)}"
+                        >
+
+                    </div>
+
+                </div>
+
+
+                <!-- ==============================
+                     出力ファイル名
+                =============================== -->
+
+                <div class="output-name">
+
+                    <label>
+                        📁 出力ファイル名
+                    </label>
+
+                    <input
+                        type="text"
+                        class="song-output"
+                        value="${escapeHTML(song.output)}"
+                        placeholder="例：関西空港駅.mp3"
+                    >
+
+                </div>
+
+
+                <!-- ==============================
+                     個別タグ設定
+                =============================== -->
+
+                <details
+                    class="special-settings"
+                    data-special-details="${index}"
+                >
+
+                    <summary>
+                        ⚙️ 個別タグ設定
+                    </summary>
+
+                    <div class="special-grid">
+
+                        <div>
+
+                            <label>
+                                👤 アーティスト
+                            </label>
+
+                            <input
+                                type="text"
+                                class="song-special-artist"
+                                value="${escapeHTML(song.specialArtist)}"
+                                placeholder="空欄なら共通設定"
+                            >
+
+                        </div>
+
+                        <div>
+
+                            <label>
+                                💿 アルバム名
+                            </label>
+
+                            <input
+                                type="text"
+                                class="song-special-album"
+                                value="${escapeHTML(song.specialAlbum)}"
+                                placeholder="空欄なら共通設定"
+                            >
+
+                        </div>
+
+                        <div>
+
+                            <label>
+                                📅 年
+                            </label>
+
+                            <input
+                                type="text"
+                                class="song-special-year"
+                                inputmode="numeric"
+                                value="${escapeHTML(song.specialYear)}"
+                                placeholder="空欄なら共通設定"
+                            >
+
+                        </div>
+
+                        <div>
+
+                            <label>
+                                🎼 ジャンル
+                            </label>
+
+                            <input
+                                type="text"
+                                class="song-special-genre"
+                                value="${escapeHTML(song.specialGenre)}"
+                                placeholder="空欄なら共通設定"
+                            >
+
+                        </div>
+
+                    </div>
+
+
+                    <label>
+                        🚉 使用駅・メモ
+                    </label>
+
+                    <textarea
+                        class="song-special-station"
+                        placeholder="空欄なら共通設定"
+                    >${escapeHTML(song.specialStation)}</textarea>
+
+
+                    <label>
+                        📝 コメント
+                    </label>
+
+                    <textarea
+                        class="song-special-comment"
+                        placeholder="この曲だけ追加するコメント"
+                    >${escapeHTML(song.specialComment)}</textarea>
+
+
+                    <label>
+                        🖼️ カバー画像
+                    </label>
+
+                    <input
+                        type="file"
+                        class="song-cover"
+                        accept="image/jpeg,image/png"
+                        data-cover-index="${index}"
+                    >
+
+                    <div
+                        class="song-cover-preview"
+                        data-cover-preview="${index}"
+                    >
+                        ${escapeHTML(coverName)}
+                    </div>
+
+                </details>
+
+            `;
+
+            songList.appendChild(div);
+
+            setupDrag(div);
+        }
+    );
+
+    setupPreviewButtons();
+
+    setupSongCoverInputs();
+
+    outputButton.disabled = false;
+    resetButton.disabled = false;
+}
+
+
+/* =========================================================
+   試聴
+========================================================= */
+
+function stopPreview() {
+
+    if (currentAudio) {
+
+        try {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        } catch {}
+
+        if (currentAudio.src) {
+
+            try {
+                URL.revokeObjectURL(
+                    currentAudio.src
+                );
+            } catch {}
+        }
+    }
+
+    if (currentPreviewIndex >= 0) {
+
+        const button =
+            document.querySelector(
+                `[data-preview="${currentPreviewIndex}"]`
+            );
+
+        const time =
+            document.querySelector(
+                `[data-preview-time="${currentPreviewIndex}"]`
+            );
+
+        if (button) {
+
+            button.textContent =
+                "▶️ 試聴";
+
+            button.classList.remove(
+                "stop-button"
+            );
+
+            button.classList.add(
+                "preview-button"
+            );
+        }
+
+        if (time) {
+
+            time.textContent =
+                "再生停止中";
+        }
+    }
+
+    currentAudio = null;
+
+    currentPreviewIndex = -1;
+}
+
+
+function setupPreviewButtons() {
+
+    document
+        .querySelectorAll("[data-preview]")
+        .forEach(button => {
+
+            button.addEventListener(
+                "click",
+                () => {
+
+                    const index =
+                        Number(
+                            button.dataset.preview
+                        );
+
+                    if (
+                        currentPreviewIndex ===
+                        index
+                    ) {
+
+                        stopPreview();
+
+                        return;
+                    }
+
+                    stopPreview();
+
+                    const song =
+                        songs[index];
+
+                    if (
+                        !song ||
+                        !song.file
+                    ) {
+
+                        return;
+                    }
+
+                    const url =
+                        URL.createObjectURL(
+                            song.file
+                        );
+
+                    const audio =
+                        new Audio(url);
+
+                    currentAudio =
+                        audio;
+
+                    currentPreviewIndex =
+                        index;
+
+                    button.textContent =
+                        "⏹️ 停止";
+
+                    button.classList.remove(
+                        "preview-button"
+                    );
+
+                    button.classList.add(
+                        "stop-button"
+                    );
+
+                    const time =
+                        document.querySelector(
+                            `[data-preview-time="${index}"]`
+                        );
+
+                    if (time) {
+
+                        time.textContent =
+                            "再生中…";
+                    }
+
+                    audio.addEventListener(
+                        "ended",
+                        () => {
+
+                            stopPreview();
+                        }
+                    );
+
+                    audio.addEventListener(
+                        "error",
+                        () => {
+
+                            if (time) {
+
+                                time.textContent =
+                                    "このブラウザでは再生できません";
+                            }
+
+                            stopPreview();
+                        }
+                    );
+
+                    audio.play()
+                        .catch(error => {
+
+                            console.error(
+                                error
+                            );
+
+                            if (time) {
+
+                                time.textContent =
+                                    "再生できませんでした";
+                            }
+
+                            stopPreview();
+                        });
+                }
+            );
+        });
+}
+
+
+/* =========================================================
+   曲ごとのカバー
+========================================================= */
+
+function setupSongCoverInputs() {
+
+    document
+        .querySelectorAll(".song-cover")
+        .forEach(input => {
+
+            input.addEventListener(
+                "change",
+                event => {
+
+                    const index =
+                        Number(
+                            event.target
+                                .dataset
+                                .coverIndex
+                        );
+
+                    const file =
+                        event.target.files[0];
+
+                    if (!songs[index]) {
+                        return;
+                    }
+
+                    songs[index].specialCover =
+                        file || null;
+
+                    songs[index].specialCoverName =
+                        file
+                            ? file.name
+                            : "";
+
+                    const preview =
+                        document.querySelector(
+                            `[data-cover-preview="${index}"]`
+                        );
+
+                    if (!preview) {
+                        return;
+                    }
+
+                    preview.innerHTML = "";
+
+                    if (!file) {
+
+                        preview.textContent =
+                            "共通画像を使用";
+
+                        return;
+                    }
+
+                    const url =
+                        URL.createObjectURL(
+                            file
+                        );
+
+                    const img =
+                        document.createElement("img");
+
+                    img.src = url;
+
+                    preview.appendChild(img);
+                }
+            );
+        });
+}
+
+
+/* =========================================================
+   ドラッグ＆ドロップ
+========================================================= */
+
+function setupDrag(element) {
+
+    element.addEventListener(
+        "dragstart",
+        () => {
+
+            readSongSettings();
+
+            draggedIndex =
+                Number(
+                    element.dataset.index
+                );
+
+            element.classList.add(
+                "dragging"
+            );
+        }
+    );
+
+    element.addEventListener(
+        "dragend",
+        () => {
+
+            element.classList.remove(
+                "dragging"
+            );
+
+            document
+                .querySelectorAll(".song")
+                .forEach(el =>
+                    el.classList.remove(
+                        "drag-over"
+                    )
+                );
+
+            draggedIndex = -1;
+        }
+    );
+
+    element.addEventListener(
+        "dragover",
+        event => {
+
+            event.preventDefault();
+
+            element.classList.add(
+                "drag-over"
+            );
+        }
+    );
+
+    element.addEventListener(
+        "dragleave",
+        () => {
+
+            element.classList.remove(
+                "drag-over"
+            );
+        }
+    );
+
+    element.addEventListener(
+        "drop",
+        event => {
+
+            event.preventDefault();
+
+            element.classList.remove(
+                "drag-over"
+            );
+
+            const targetIndex =
+                Number(
+                    element.dataset.index
+                );
+
+            if (
+                draggedIndex < 0 ||
+                draggedIndex === targetIndex
+            ) {
+
+                return;
+            }
+
+            readSongSettings();
+
+            const moved =
+                songs.splice(
+                    draggedIndex,
+                    1
+                )[0];
+
+            songs.splice(
+                targetIndex,
+                0,
+                moved
+            );
+
+            /*
+             * Track番号は自動変更しない
+             */
+
+            renderSongs();
+        }
+    );
+}
+
+
+/* =========================================================
+   ファイル選択
+   内容判定 → 拡張子修正 → 曲データ作成
+========================================================= */
+
+mp3Files.addEventListener(
+    "change",
+    async event => {
+
+        if (isProcessing) {
+            return;
+        }
+
+        /*
+         * 変更前のDOM設定を保存
+         */
+
+        readSongSettings();
+
+        const newFiles =
+            Array.from(
+                event.target.files
+            );
+
+        if (!newFiles.length) {
+            return;
+        }
+
+        mp3Files.disabled = true;
+
+        outputButton.disabled = true;
+        resetButton.disabled = true;
+
+        status.textContent =
+            "🔍 音声形式を判定しています……";
+
+        /*
+         * 同名ファイルの設定を引き継ぐ
+         */
+
+        const oldSongs =
+            new Map();
+
+        songs.forEach(song => {
+
+            oldSongs.set(
+                song.originalName,
+                song
+            );
+        });
+
+        const newSongs = [];
+
+        const errors = [];
+
+        for (
+            let i = 0;
+            i < newFiles.length;
+            i++
+        ) {
+
+            const file =
+                newFiles[i];
+
+            status.textContent =
+                "🔍 音声形式を判定しています……\n\n" +
+                (i + 1) +
+                " / " +
+                newFiles.length +
+                "\n" +
+                file.name;
+
+            try {
+
+                const type =
+                    await detectAudioFormat(file);
+
+                if (!type) {
+
+                    errors.push(
+                        file.name +
+                        "：対応していない音声形式、または形式を判定できませんでした。"
+                    );
+
+                    continue;
+                }
+
+                /*
+                 * 拡張子を自動修正
+                 */
+
+                const correctedFile =
+                    correctFileExtension(
+                        file,
+                        type
+                    );
+
+                const oldSong =
+                    oldSongs.get(file.name);
+
+                const song =
+                    createSong(
+                        correctedFile,
+                        newSongs.length,
+                        oldSong,
+                        type,
+                        file.name
+                    );
+
+                newSongs.push(song);
+
+            } catch (error) {
+
+                console.error(
+                    file.name,
+                    error
+                );
+
+                errors.push(
+                    file.name +
+                    "：" +
+                    (
+                        error.message ||
+                        String(error)
+                    )
+                );
+            }
+        }
+
+        songs = newSongs;
+
+        renderSongs();
+
+        mp3Files.disabled = false;
+
+        let message =
+            songs.length +
+            "個のファイルを読み込みました。\n" +
+            "音声形式を判定し、必要な拡張子を修正しました。\n\n" +
+            "各曲の設定を確認してから出力してください。";
+
+        if (errors.length) {
+
+            message +=
+                "\n\n⚠️ 読み込めなかったファイル：\n" +
+                errors.join("\n");
+        }
+
+        status.textContent =
+            message;
+
+        /*
+         * 同じファイルを再選択できるようにする
+         */
+
+        mp3Files.value = "";
+    }
+);
+
+
+/* =========================================================
+   共通カバー画像
+========================================================= */
+
+coverFile.addEventListener(
+    "change",
+    event => {
+
+        const file =
+            event.target.files[0];
+
+        coverPreview.innerHTML = "";
+
+        if (coverObjectURL) {
+
+            try {
+                URL.revokeObjectURL(
+                    coverObjectURL
+                );
+            } catch {}
+
+            coverObjectURL = null;
+        }
+
+        if (!file) {
+
+            coverPreview.textContent =
+                "画像なし";
+
+            return;
+        }
+
+        coverObjectURL =
+            URL.createObjectURL(file);
+
+        const img =
+            document.createElement("img");
+
+        img.src =
+            coverObjectURL;
+
+        coverPreview.appendChild(img);
+    }
+);
+
+
+/* =========================================================
+   lamejs
+========================================================= */
+
+function concatArrays(...arrays) {
+
+    let total = 0;
+
+    arrays.forEach(
+        arr =>
+            total += arr.length
+    );
+
+    const result =
+        new Uint8Array(total);
+
+    let offset = 0;
+
+    arrays.forEach(arr => {
+
+        result.set(
+            arr,
+            offset
+        );
+
+        offset += arr.length;
+    });
+
+    return result;
+}
+
+
+/* =========================================================
+   WAV / M4A → MP3
+========================================================= */
+
+async function audioToMp3(
+    file,
+    bitrate
+) {
+
+    if (
+        typeof lamejs ===
+        "undefined"
+    ) {
+
+        throw new Error(
+            "lamejsを読み込めませんでした。"
+        );
+    }
+
+    const arrayBuffer =
+        await file.arrayBuffer();
+
+    let audioContext = null;
+
+    try {
+
+        audioContext =
+            new (
+                window.AudioContext ||
+                window.webkitAudioContext
+            )();
+
+        const audioBuffer =
+            await audioContext.decodeAudioData(
+                arrayBuffer.slice(0)
+            );
+
+        const channels =
+            Math.min(
+                audioBuffer.numberOfChannels,
+                2
+            );
+
+        const sampleRate =
+            audioBuffer.sampleRate;
+
+        const encoder =
+            new lamejs.Mp3Encoder(
+                channels,
+                sampleRate,
+                Number(bitrate)
+            );
+
+        const left =
+            audioBuffer.getChannelData(0);
+
+        const right =
+            channels > 1
+                ? audioBuffer.getChannelData(1)
+                : left;
+
+        const blockSize =
+            1152;
+
+        const mp3Data = [];
+
+        for (
+            let i = 0;
+            i < left.length;
+            i += blockSize
+        ) {
+
+            const length =
+                Math.min(
+                    blockSize,
+                    left.length - i
+                );
+
+            const leftChunk =
+                new Int16Array(length);
+
+            const rightChunk =
+                new Int16Array(length);
+
+            for (
+                let j = 0;
+                j < length;
+                j++
+            ) {
+
+                leftChunk[j] =
+                    Math.max(
+                        -32768,
+                        Math.min(
+                            32767,
+                            left[i + j] *
+                            32768
+                        )
+                    );
+
+                rightChunk[j] =
+                    Math.max(
+                        -32768,
+                        Math.min(
+                            32767,
+                            right[i + j] *
+                            32768
+                        )
+                    );
+            }
+
+            const encoded =
+                channels === 1
+                    ? encoder.encodeBuffer(
+                        leftChunk
+                    )
+                    : encoder.encodeBuffer(
+                        leftChunk,
+                        rightChunk
+                    );
+
+            if (encoded.length > 0) {
+
+                mp3Data.push(
+                    encoded
+                );
+            }
+        }
+
+        const end =
+            encoder.flush();
+
+        if (end.length > 0) {
+
+            mp3Data.push(end);
+        }
+
+        return concatArrays(
+            ...mp3Data
+        );
+
+    } finally {
+
+        if (audioContext) {
+
+            try {
+                await audioContext.close();
+            } catch {}
+        }
+    }
+}
+
+
+/* =========================================================
+   ID3
+========================================================= */
+
+function utf8Bytes(text) {
+
+    return new TextEncoder().encode(
+        text || ""
+    );
+}
+
+
+function ascii4(text) {
+
+    const bytes =
+        new Uint8Array(4);
+
+    for (
+        let i = 0;
+        i < 4;
+        i++
+    ) {
+
+        bytes[i] =
+            text.charCodeAt(i) || 0;
+    }
+
+    return bytes;
+}
+
+
+function synchsafe(value) {
+
+    return new Uint8Array([
+
+        (value >> 21) & 0x7F,
+        (value >> 14) & 0x7F,
+        (value >> 7) & 0x7F,
+        value & 0x7F
+
+    ]);
+}
+
+
+/* =========================================================
+   ID3 テキストフレーム
+========================================================= */
+
+function createTextFrame(
+    id,
+    value
+) {
+
+    if (!value) {
+
+        return new Uint8Array(0);
+    }
+
+    const body =
+        concatArrays(
+
+            new Uint8Array([3]),
+
+            utf8Bytes(value)
+
+        );
+
+    return concatArrays(
+
+        ascii4(id),
+
+        synchsafe(
+            body.length
+        ),
+
+        new Uint8Array([
+            0,
+            0
+        ]),
+
+        body
+    );
+}
+
+
+/* =========================================================
+   COMM
+========================================================= */
+
+function createCommentFrame(
+    comment
+) {
+
+    if (!comment) {
+
+        return new Uint8Array(0);
+    }
+
+    const body =
+        concatArrays(
+
+            new Uint8Array([3]),
+
+            new TextEncoder()
+                .encode("eng"),
+
+            new Uint8Array([
+                0,
+                0
+            ]),
+
+            utf8Bytes(comment)
+
+        );
+
+    return concatArrays(
+
+        ascii4("COMM"),
+
+        synchsafe(
+            body.length
+        ),
+
+        new Uint8Array([
+            0,
+            0
+        ]),
+
+        body
+    );
+}
+
+
+/* =========================================================
+   APIC
+========================================================= */
+
+async function createPictureFrame(
+    file
+) {
+
+    if (!file) {
+
+        return new Uint8Array(0);
+    }
+
+    const image =
+        new Uint8Array(
+            await file.arrayBuffer()
+        );
+
+    let mime =
+        file.type;
+
+    if (!mime) {
+
+        mime =
+            file.name
+                .toLowerCase()
+                .endsWith(".png")
+                ? "image/png"
+                : "image/jpeg";
+    }
+
+    const body =
+        concatArrays(
+
+            new Uint8Array([3]),
+
+            new TextEncoder()
+                .encode(mime),
+
+            new Uint8Array([0]),
+
+            new Uint8Array([3]),
+
+            new Uint8Array([0]),
+
+            image
+        );
+
+    return concatArrays(
+
+        ascii4("APIC"),
+
+        synchsafe(
+            body.length
+        ),
+
+        new Uint8Array([
+            0,
+            0
+        ]),
+
+        body
+    );
+}
+
+
+/* =========================================================
+   既存ID3削除
+========================================================= */
+
+function removeExistingID3(data) {
+
+    if (
+        data.length >= 10 &&
+        data[0] === 0x49 &&
+        data[1] === 0x44 &&
+        data[2] === 0x33
+    ) {
+
+        const size =
+
+            ((data[6] & 0x7F) << 21) |
+            ((data[7] & 0x7F) << 14) |
+            ((data[8] & 0x7F) << 7) |
+            (data[9] & 0x7F);
+
+        return data.slice(
+            10 + size
+        );
+    }
+
+    return data;
+}
+
+
+/* =========================================================
+   ID3タグ作成
+========================================================= */
+
+async function createID3Tag(
+    song,
+    common
+) {
+
+    const frames = [];
+
+    /*
+     * タイトル
+     */
+
+    frames.push(
+        createTextFrame(
+            "TIT2",
+            song.title
+        )
+    );
+
+
+    /*
+     * 個別設定があれば優先
+     */
+
+    const artist =
+        song.specialArtist.trim() ||
+        common.artist;
+
+    const album =
+        song.specialAlbum.trim() ||
+        common.album;
+
+    const year =
+        song.specialYear.trim() ||
+        common.year;
+
+    const genre =
+        song.specialGenre.trim() ||
+        common.genre;
+
+    const station =
+        song.specialStation.trim() ||
+        common.station;
+
+
+    /*
+     * アーティスト
+     */
+
+    frames.push(
+        createTextFrame(
+            "TPE1",
+            artist
+        )
+    );
+
+
+    /*
+     * アルバム
+     */
+
+    frames.push(
+        createTextFrame(
+            "TALB",
+            album
+        )
+    );
+
+
+    /*
+     * Track
+     */
+
+    frames.push(
+        createTextFrame(
+            "TRCK",
+            song.track
+        )
+    );
+
+
+    /*
+     * 年
+     */
+
+    frames.push(
+        createTextFrame(
+            "TDRC",
+            year
+        )
+    );
+
+
+    /*
+     * ジャンル
+     */
+
+    frames.push(
+        createTextFrame(
+            "TCON",
+            genre
+        )
+    );
+
+
+    /*
+     * コメント
+     *
+     * 共通コメント
+     * ↓
+     * 使用駅・メモ
+     * ↓
+     * 曲別コメント
+     */
+
+    let comment =
+        common.comment;
+
+    if (station) {
+
+        comment +=
+            (comment ? "\n" : "") +
+            "使用駅・メモ: " +
+            station;
+    }
+
+    if (
+        song.specialComment.trim()
+    ) {
+
+        comment +=
+            (comment ? "\n" : "") +
+            song.specialComment.trim();
+    }
+
+    frames.push(
+        createCommentFrame(
+            comment
+        )
+    );
+
+
+    /*
+     * カバー
+     *
+     * 曲別画像 > 共通画像
+     */
+
+    const cover =
+        song.specialCover ||
+        common.cover;
+
+    frames.push(
+        await createPictureFrame(
+            cover
+        )
+    );
+
+
+    /*
+     * 空フレーム除外
+     */
+
+    const validFrames =
+        frames.filter(
+            frame =>
+                frame.length > 0
+        );
+
+    const body =
+        concatArrays(
+            ...validFrames
+        );
+
+
+    /*
+     * ID3v2.4
+     */
+
+    const header =
+        concatArrays(
+
+            new Uint8Array([
+
+                0x49,
+                0x44,
+                0x33,
+
+                0x04,
+                0x00,
+                0x00
+
+            ]),
+
+            synchsafe(
+                body.length
+            )
+        );
+
+    return concatArrays(
+        header,
+        body
+    );
+}
+
+
+/* =========================================================
+   ダウンロード
+========================================================= */
+
+function downloadBlob(
+    blob,
+    filename
+) {
+
+    return new Promise(
+        resolve => {
+
+            const url =
+                URL.createObjectURL(
+                    blob
+                );
+
+            const a =
+                document.createElement("a");
+
+            a.href =
+                url;
+
+            a.download =
+                filename;
+
+            a.style.display =
+                "none";
+
+            document.body.appendChild(a);
+
+            a.click();
+
+            a.remove();
+
+            setTimeout(
+                () => {
+
+                    URL.revokeObjectURL(
+                        url
+                    );
+
+                    resolve();
+
+                },
+                2500
+            );
+        }
+    );
+}
+
+
+/* =========================================================
+   待機
+========================================================= */
+
+function sleep(ms) {
+
+    return new Promise(
+        resolve =>
+            setTimeout(
+                resolve,
+                ms
+            )
+    );
+}
+
+
+/* =========================================================
+   CSVテンプレート出力
+   音声ファイル未選択でも利用可能
+========================================================= */
+
+function downloadCSVTemplate() {
+
+    const headers =
+        getCSVHeaders();
+
+    const csv =
+        "\uFEFF" +
+        headers
+            .map(csvEscape)
+            .join(",") +
+        "\r\n";
+
+    const blob =
+        new Blob(
+            [csv],
+            {
+                type:
+                    "text/csv;charset=utf-8"
+            }
+        );
+
+    downloadBlob(
+        blob,
+        "MP3タグ設定テンプレート.csv"
+    );
+
+    status.textContent =
+        "📄 CSVテンプレートをダウンロードしました。\n\n" +
+        "テンプレートに設定を入力し、音声ファイル選択後に読み込んでください。";
+}
+
+
+/* =========================================================
+   CSVテンプレートボタン
+========================================================= */
+
+document
+    .getElementById("templateCsvButton")
+    .addEventListener(
+        "click",
+        downloadCSVTemplate
+    );
+
+
+/* =========================================================
+   CSV出力
+========================================================= */
+
+function exportCSV() {
+
+    /*
+     * ここでは必ず現在の入力値を保存
+     */
+
+    readSongSettings();
+
+    if (!songs.length) {
+
+        alert(
+            "先に音声ファイルを選択してください。"
+        );
+
+        return;
+    }
+
+    const common =
+        getCommonTextSettings();
+
+    const rows = [];
+
+    rows.push(
+        getCSVHeaders()
+    );
+
+
+    songs.forEach(song => {
+
+        rows.push([
+
+            song.originalName,
+
+            song.title,
+
+            song.track,
+
+            song.output,
+
+            song.specialArtist,
+            song.specialAlbum,
+            song.specialYear,
+            song.specialGenre,
+            song.specialStation,
+            song.specialComment,
+            song.specialCoverName,
+
+            common.artist,
+            common.album,
+            common.year,
+            common.genre,
+            common.station,
+            common.comment,
+
+            document
+                .getElementById("bitrate")
+                .value
+
+        ]);
+    });
+
+
+    const csv =
+        "\uFEFF" +
+        rows
+            .map(row =>
+                row
+                    .map(csvEscape)
+                    .join(",")
+            )
+            .join("\r\n");
+
+
+    const blob =
+        new Blob(
+            [csv],
+            {
+                type:
+                    "text/csv;charset=utf-8"
+            }
+        );
+
+
+    downloadBlob(
+        blob,
+        "MP3タグ設定.csv"
+    );
+
+    status.textContent =
+        "📤 CSVを出力しました。\n\n" +
+        songs.length +
+        "曲分の設定を保存しました。";
+}
+
+
+/* =========================================================
+   CSV出力ボタン
+========================================================= */
+
+document
+    .getElementById("exportCsvButton")
+    .addEventListener(
+        "click",
+        exportCSV
+    );
+
+
+/* =========================================================
+   CSV読み込みボタン
+========================================================= */
+
+function importCSV() {
+
+    /*
+     * input[type=file] は、
+     * 同じファイルを再選択した場合でも
+     * changeイベントを発火させるために
+     * 先にvalueを空にする。
+     */
+
+    csvFile.value = "";
+
+    csvFile.click();
+}
+
+
+document
+    .getElementById("importCsvButton")
+    .addEventListener(
+        "click",
+        importCSV
+    );
+
+
+/* =========================================================
+   CSV読み込み本体
+========================================================= */
+
+csvFile.addEventListener(
+    "change",
+    async event => {
+
+        const file =
+            event.target.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        try {
+
+            /*
+             * まず現在のDOM設定を保存
+             */
+
+            readSongSettings();
+
+
+            const text =
+                await file.text();
+
+
+            const rows =
+                parseCSV(text);
+
+
+            if (rows.length < 2) {
+
+                throw new Error(
+                    "CSVにデータがありません。"
+                );
+            }
+
+
+            /*
+             * ヘッダー
+             */
+
+            const header =
+                rows[0].map(
+                    value =>
+                        String(value)
+                            .replace(/^\uFEFF/, "")
+                            .trim()
+                );
+
+
+            const indexOf =
+                name =>
+                    header.indexOf(name);
+
+
+            /*
+             * 必須キー
+             */
+
+            const fileNameIndex =
+                indexOf(
+                    "動画/音声ファイル名"
+                );
+
+
+            if (fileNameIndex < 0) {
+
+                throw new Error(
+                    "「動画/音声ファイル名」列が見つかりません。"
+                );
+            }
+
+
+            /*
+             * 共通設定列
+             */
+
+            const commonArtistIndex =
+                indexOf(
+                    "共通アーティスト"
+                );
+
+            const commonAlbumIndex =
+                indexOf(
+                    "共通アルバム"
+                );
+
+            const commonYearIndex =
+                indexOf(
+                    "共通年"
+                );
+
+            const commonGenreIndex =
+                indexOf(
+                    "共通ジャンル"
+                );
+
+            const commonStationIndex =
+                indexOf(
+                    "共通使用駅・メモ"
+                );
+
+            const commonCommentIndex =
+                indexOf(
+                    "共通コメント"
+                );
+
+            const bitrateIndex =
+                indexOf(
+                    "ビットレート"
+                );
+
+
+            /*
+             * 最初のデータ行から
+             * 共通設定を復元
+             */
+
+            const firstData =
+                rows[1];
+
+
+            const csvValue =
+                (row, index) =>
+                    index >= 0
+                        ? String(
+                            row[index] ?? ""
+                        )
+                        : "";
+
+
+            if (firstData) {
+
+                if (
+                    commonArtistIndex >= 0
+                ) {
+
+                    document
+                        .getElementById(
+                            "commonArtist"
+                        )
+                        .value =
+                        csvValue(
+                            firstData,
+                            commonArtistIndex
+                        );
+                }
+
+
+                if (
+                    commonAlbumIndex >= 0
+                ) {
+
+                    document
+                        .getElementById(
+                            "commonAlbum"
+                        )
+                        .value =
+                        csvValue(
+                            firstData,
+                            commonAlbumIndex
+                        );
+                }
+
+
+                if (
+                    commonYearIndex >= 0
+                ) {
+
+                    document
+                        .getElementById(
+                            "commonYear"
+                        )
+                        .value =
+                        csvValue(
+                            firstData,
+                            commonYearIndex
+                        );
+                }
+
+
+                if (
+                    commonGenreIndex >= 0
+                ) {
+
+                    document
+                        .getElementById(
+                            "commonGenre"
+                        )
+                        .value =
+                        csvValue(
+                            firstData,
+                            commonGenreIndex
+                        );
+                }
+
+
+                if (
+                    commonStationIndex >= 0
+                ) {
+
+                    document
+                        .getElementById(
+                            "commonStation"
+                        )
+                        .value =
+                        csvValue(
+                            firstData,
+                            commonStationIndex
+                        );
+                }
+
+
+                if (
+                    commonCommentIndex >= 0
+                ) {
+
+                    document
+                        .getElementById(
+                            "commonComment"
+                        )
+                        .value =
+                        csvValue(
+                            firstData,
+                            commonCommentIndex
+                        );
+                }
+
+
+                /*
+                 * ビットレート
+                 */
+
+                if (
+                    bitrateIndex >= 0
+                ) {
+
+                    const bitrate =
+                        csvValue(
+                            firstData,
+                            bitrateIndex
+                        );
+
+                    const option =
+                        Array.from(
+                            document
+                                .getElementById(
+                                    "bitrate"
+                                )
+                                .options
+                        )
+                        .find(
+                            option =>
+                                option.value ===
+                                bitrate
+                        );
+
+                    if (option) {
+
+                        document
+                            .getElementById(
+                                "bitrate"
+                            )
+                            .value =
+                            bitrate;
+                    }
+                }
+            }
+
+
+            /*
+             * =================================================
+             * 曲別設定列
+             * =================================================
+             */
+
+            const titleIndex =
+                indexOf("タイトル");
+
+            const trackIndex =
+                indexOf("Track");
+
+            const outputIndex =
+                indexOf("出力ファイル名");
+
+            const specialArtistIndex =
+                indexOf("曲別アーティスト");
+
+            const specialAlbumIndex =
+                indexOf("曲別アルバム");
+
+            const specialYearIndex =
+                indexOf("曲別年");
+
+            const specialGenreIndex =
+                indexOf("曲別ジャンル");
+
+            const specialStationIndex =
+                indexOf("曲別使用駅・メモ");
+
+            const specialCommentIndex =
+                indexOf("曲別コメント");
+
+            const specialCoverNameIndex =
+                indexOf("曲別カバー画像名");
+
+
+            /*
+             * CSV行をファイル名でMap化
+             */
+
+            const csvMap =
+                new Map();
+
+
+            for (
+                let i = 1;
+                i < rows.length;
+                i++
+            ) {
+
+                const row =
+                    rows[i];
+
+                const name =
+                    String(
+                        row[fileNameIndex] ??
+                        ""
+                    ).trim();
+
+                if (name) {
+
+                    csvMap.set(
+                        name,
+                        row
+                    );
+                }
+            }
+
+
+            /*
+             * 現在選択中の曲へ適用
+             */
+
+            let matched = 0;
+
+            let unmatched = 0;
+
+
+            songs.forEach(song => {
+
+                const row =
+                    csvMap.get(
+                        song.originalName
+                    );
+
+
+                if (!row) {
+
+                    unmatched++;
+
+                    return;
+                }
+
+
+                matched++;
+
+
+                if (titleIndex >= 0) {
+
+                    song.title =
+                        csvValue(
+                            row,
+                            titleIndex
+                        );
+                }
+
+
+                if (trackIndex >= 0) {
+
+                    song.track =
+                        csvValue(
+                            row,
+                            trackIndex
+                        );
+                }
+
+
+                if (outputIndex >= 0) {
+
+                    song.output =
+                        csvValue(
+                            row,
+                            outputIndex
+                        );
+                }
+
+
+                if (
+                    specialArtistIndex >= 0
+                ) {
+
+                    song.specialArtist =
+                        csvValue(
+                            row,
+                            specialArtistIndex
+                        );
+                }
+
+
+                if (
+                    specialAlbumIndex >= 0
+                ) {
+
+                    song.specialAlbum =
+                        csvValue(
+                            row,
+                            specialAlbumIndex
+                        );
+                }
+
+
+                if (
+                    specialYearIndex >= 0
+                ) {
+
+                    song.specialYear =
+                        csvValue(
+                            row,
+                            specialYearIndex
+                        );
+                }
+
+
+                if (
+                    specialGenreIndex >= 0
+                ) {
+
+                    song.specialGenre =
+                        csvValue(
+                            row,
+                            specialGenreIndex
+                        );
+                }
+
+
+                if (
+                    specialStationIndex >= 0
+                ) {
+
+                    song.specialStation =
+                        csvValue(
+                            row,
+                            specialStationIndex
+                        );
+                }
+
+
+                if (
+                    specialCommentIndex >= 0
+                ) {
+
+                    song.specialComment =
+                        csvValue(
+                            row,
+                            specialCommentIndex
+                        );
+                }
+
+
+                /*
+                 * カバー画像について
+                 *
+                 * CSVには画像本体を入れられないので
+                 * ファイル名だけ復元する。
+                 */
+
+                if (
+                    specialCoverNameIndex >= 0
+                ) {
+
+                    song.specialCoverName =
+                        csvValue(
+                            row,
+                            specialCoverNameIndex
+                        );
+
+                    song.specialCover =
+                        null;
+                }
+            });
+
+
+            /*
+             * CSV適用後にrenderSongs()
+             */
+
+            renderSongs();
+
+
+            let message =
+                "📥 CSV設定を読み込みました。\n\n" +
+                "一致した曲： " +
+                matched +
+                " / " +
+                songs.length;
+
+
+            if (unmatched > 0) {
+
+                message +=
+                    "\n一致しなかった曲： " +
+                    unmatched;
+            }
+
+
+            message +=
+                "\n\n" +
+                "共通設定・曲別設定を画面へ反映しました。";
+
+
+            if (
+                specialCoverNameIndex >= 0
+            ) {
+
+                message +=
+                    "\n\n※カバー画像そのものはCSVには保存されないため、画像ファイルは再指定してください。";
+            }
+
+
+            status.textContent =
+                message;
+
+
+        } catch (error) {
+
+            console.error(
+                "CSV読み込みエラー",
+                error
+            );
+
+            status.textContent =
+                "❌ CSV読み込みエラー\n\n" +
+                (
+                    error.message ||
+                    String(error)
+                );
+        }
+
+
+        /*
+         * 次回同じCSVを選べるようにする
+         */
+
+        csvFile.value = "";
+    }
+);
+
+
+/* =========================================================
+   出力
+========================================================= */
+
+outputButton.addEventListener(
+    "click",
+    async () => {
+
+        if (isProcessing) {
+            return;
+        }
+
+        if (!songs.length) {
+
+            status.textContent =
+                "ファイルを選択してください。";
+
+            return;
+        }
+
+
+        stopPreview();
+
+        readSongSettings();
+
+        isProcessing = true;
+
+        outputButton.disabled = true;
+        resetButton.disabled = true;
+        mp3Files.disabled = true;
+
+
+        progressBar.style.width =
+            "0%";
+
+
+        let successCount = 0;
+
+        let errorCount = 0;
+
+        const errors = [];
+
+
+        try {
+
+            const common =
+                getCommonSettings();
+
+
+            const bitrate =
+                Number(
+                    document
+                        .getElementById(
+                            "bitrate"
+                        )
+                        .value
+                );
+
+
+            for (
+                let i = 0;
+                i < songs.length;
+                i++
+            ) {
+
+                const song =
+                    songs[i];
+
+                const file =
+                    song.file;
+
+
+                let original = null;
+
+                let output = null;
+
+
+                try {
+
+                    status.textContent =
+                        "🎵 処理中……\n\n" +
+                        (i + 1) +
+                        " / " +
+                        songs.length +
+                        "\n" +
+                        file.name;
+
+
+                    /*
+                     * 検出した形式で変換を判定
+                     * ファイル名の拡張子には依存しない
+                     */
+
+                    if (
+                        song.detectedType === "WAV" ||
+                        song.detectedType === "M4A"
+                    ) {
+
+                        status.textContent =
+                            "🔄 音声 → MP3変換中……\n\n" +
+                            (i + 1) +
+                            " / " +
+                            songs.length +
+                            "\n" +
+                            file.name +
+                            "\n" +
+                            bitrate +
+                            " kbps";
+
+
+                        original =
+                            await audioToMp3(
+                                file,
+                                bitrate
+                            );
+
+
+                    } else if (
+                        song.detectedType === "MP3"
+                    ) {
+
+                        /*
+                         * MP3はそのまま利用
+                         */
+
+                        original =
+                            new Uint8Array(
+                                await file.arrayBuffer()
+                            );
+
+                    } else {
+
+                        throw new Error(
+                            "音声形式が未対応です。"
+                        );
+                    }
+
+
+                    /*
+                     * 既存ID3削除
+                     */
+
+                    const audio =
+                        removeExistingID3(
+                            original
+                        );
+
+
+                    /*
+                     * タグ作成
+                     */
+
+                    status.textContent =
+                        "🏷️ タグを作成中……\n\n" +
+                        (i + 1) +
+                        " / " +
+                        songs.length +
+                        "\n" +
+                        file.name;
+
+
+                    const tag =
+                        await createID3Tag(
+                            song,
+                            common
+                        );
+
+
+                    /*
+                     * タグ + 音声
+                     */
+
+                    output =
+                        concatArrays(
+                            tag,
+                            audio
+                        );
+
+
+                    const blob =
+                        new Blob(
+                            [output],
+                            {
+                                type:
+                                    "audio/mpeg"
+                            }
+                        );
+
+
+                    /*
+                     * 出力ファイル名
+                     */
+
+                    let filename =
+                        song.output.trim();
+
+
+                    if (!filename) {
+
+                        filename =
+                            "output_" +
+                            (i + 1) +
+                            ".mp3";
+                    }
+
+
+                    filename =
+                        safeFilename(
+                            filename
+                        );
+
+
+                    if (
+                        !filename
+                            .toLowerCase()
+                            .endsWith(".mp3")
+                    ) {
+
+                        filename +=
+                            ".mp3";
+                    }
+
+
+                    status.textContent =
+                        "💾 保存しています……\n\n" +
+                        (i + 1) +
+                        " / " +
+                        songs.length +
+                        "\n" +
+                        filename;
+
+
+                    await downloadBlob(
+                        blob,
+                        filename
+                    );
+
+
+                    successCount++;
+
+
+                } catch (error) {
+
+                    console.error(
+                        file.name,
+                        error
+                    );
+
+
+                    errorCount++;
+
+
+                    errors.push(
+                        file.name +
+                        "\n" +
+                        (
+                            error.message ||
+                            String(error)
+                        )
+                    );
+                }
+
+
+                original = null;
+                output = null;
+
+
+                progressBar.style.width =
+                    (
+                        ((i + 1) /
+                        songs.length) *
+                        100
+                    ) +
+                    "%";
+
+
+                /*
+                 * スマホ対策
+                 */
+
+                await sleep(600);
+            }
+
+
+            let message =
+                "🎉 完了！\n\n" +
+                successCount +
+                " / " +
+                songs.length +
+                " ファイルを出力しました。";
+
+
+            if (errorCount) {
+
+                message +=
+                    "\n\n⚠️ " +
+                    errorCount +
+                    "ファイルでエラーが発生しました。\n\n" +
+                    errors.join(
+                        "\n\n"
+                    );
+            }
+
+
+            status.textContent =
+                message;
+
+
+        } finally {
+
+            isProcessing = false;
+
+            outputButton.disabled =
+                songs.length === 0;
+
+            resetButton.disabled =
+                songs.length === 0;
+
+            mp3Files.disabled =
+                false;
+        }
+    }
+);
+
+
+/* =========================================================
+   リセット
+========================================================= */
+
+resetButton.addEventListener(
+    "click",
+    () => {
+
+        if (isProcessing) {
+            return;
+        }
+
+
+        stopPreview();
+
+
+        songs = [];
+
+
+        mp3Files.value = "";
+
+        coverFile.value = "";
+
+
+        if (coverObjectURL) {
+
+            try {
+                URL.revokeObjectURL(
+                    coverObjectURL
+                );
+            } catch {}
+
+            coverObjectURL = null;
+        }
+
+
+        coverPreview.innerHTML = "";
+
+        coverPreview.textContent =
+            "画像なし";
+
+
+        songList.innerHTML =
+            "ファイルを選択すると、ここに曲一覧が表示されます。";
+
+
+        fileCount.textContent =
+            "MP3 / WAV / M4A 未選択";
+
+
+        outputButton.disabled =
+            true;
+
+        resetButton.disabled =
+            true;
+
+
+        progressBar.style.width =
+            "0%";
+
+
+        status.textContent =
+            "入力をリセットしました。";
+    }
+);
+
+
+/* =========================================================
+   初期状態
+========================================================= */
+
+outputButton.disabled = true;
+
+resetButton.disabled = true;
+
+
+/* =========================================================
+   ページ終了時
+========================================================= */
+
+window.addEventListener(
+    "beforeunload",
+    () => {
+
+        stopPreview();
+
+        if (coverObjectURL) {
+
+            try {
+                URL.revokeObjectURL(
+                    coverObjectURL
+                );
+            } catch {}
+        }
+    }
+);
+
+</script>
+
+</body>
+</html>
