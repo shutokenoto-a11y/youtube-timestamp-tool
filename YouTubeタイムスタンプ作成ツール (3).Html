@@ -1,0 +1,1259 @@
+﻿
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>YouTubeタイムスタンプ作成ツール</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:14px;
+ background:#f5f5f5;color:#222;
+ font-family:Arial,"Noto Sans JP",sans-serif;
+}
+.container{
+ max-width:850px;margin:auto;
+ padding:20px;background:white;
+ border-radius:12px;
+}
+h1{font-size:25px;margin:0 0 20px}
+h2{
+ font-size:21px;margin:30px 0 15px;
+ border-bottom:3px solid #ddd;padding-bottom:8px;
+}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+input,select,textarea{
+ width:100%;padding:12px;
+ border:1px solid #bbb;border-radius:8px;
+ font-size:16px;background:white;color:#222;
+}
+button{
+ border:0;border-radius:9px;padding:14px 16px;
+ font-size:16px;font-weight:bold;
+ cursor:pointer;background:#222;color:white;
+}
+button:disabled{background:#aaa;cursor:not-allowed}
+button.secondary{background:#555}
+button.green{background:#438b69}
+button.red{background:#b64a4a}
+button.light{background:#e9e9e9;color:#222}
+button.small{padding:8px 11px;font-size:13px}
+.full{width:100%;margin-top:10px}
+.note{color:#777;font-size:14px;line-height:1.6}
+#playerWrap{
+ margin-top:18px;background:#111;
+ border-radius:12px;overflow:hidden;
+ aspect-ratio:16/9;width:100%;
+}
+#player{width:100%;height:100%}
+#player iframe{width:100%;height:100%;border:0}
+#status{margin:12px 0;color:#777;min-height:24px;line-height:1.5}
+.time{font-size:21px;font-weight:bold;margin:12px 0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.song{
+ border:1px solid #ddd;border-radius:10px;
+ padding:14px;margin:12px 0;
+}
+.song-title{font-size:17px;font-weight:bold;margin-bottom:8px}
+.song-info{color:#666;font-size:14px;line-height:1.8}
+.song-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.song-buttons button{flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+.preview{
+ background:#f5f5f5;border-radius:8px;
+ padding:12px;white-space:pre-wrap;
+ line-height:1.7;overflow-wrap:anywhere;
+}
+.warning{color:#b64a4a;font-size:14px;margin-top:8px;line-height:1.6}
+hr{border:0;border-top:1px solid #ddd;margin:24px 0}
+@media(max-width:500px){
+ .container{padding:14px}
+ .controls{grid-template-columns:1fr}
+ h1{font-size:22px}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🎵 YouTubeタイムスタンプ作成ツール</h1>
+
+<label for="youtubeUrl">YouTube URL</label>
+<input id="youtubeUrl" type="url"
+ placeholder="YouTubeのURLを入力">
+
+<button class="full" id="loadButton">動画を読み込む</button>
+
+<p class="note">
+対応形式：通常URL / m.youtube / youtu.be / Shorts / Live /
+埋め込みURL / Googleリダイレクト / タイムスタンプ付きURL
+</p>
+
+<div id="playerWrap">
+ <div id="player"></div>
+</div>
+
+<div id="status">動画を読み込んでください。</div>
+<div class="time" id="currentTime">00:00.000 / 00:00.000</div>
+
+<div class="controls">
+ <button id="setStart" disabled>⏱ 現在位置を開始に設定</button>
+ <button id="setEnd" disabled>⏱ 現在位置を終了に設定</button>
+</div>
+
+<button id="addSong" class="full" disabled>＋ 曲を追加</button>
+
+<button id="openYoutube" class="full secondary" style="display:none">
+ YouTubeで動画を開く
+</button>
+
+<h2>📋 切り出し設定（CSV）</h2>
+
+<p class="note">
+CSVは曲一覧の復元に使用できます。
+テンプレートをダウンロードして編集してから読み込むこともできます。
+</p>
+
+<div class="row">
+ <button class="green" id="templateButton">CSVテンプレート</button>
+ <button class="green" id="exportButton">CSVを書き出す</button>
+</div>
+
+<label for="csvFile">CSVファイルを読み込む</label>
+<input id="csvFile" type="file" accept=".csv,text/csv">
+
+<hr>
+
+<h2>🎼 曲一覧</h2>
+
+<label for="sortMode">表示順</label>
+<select id="sortMode">
+ <option value="created">追加順</option>
+ <option value="start">開始時間順</option>
+ <option value="title">曲名順</option>
+ <option value="track">トラック番号順</option>
+</select>
+
+<div id="songList"></div>
+
+<div class="row">
+ <button class="secondary" id="resetSongs">曲一覧をリセット</button>
+ <button class="red" id="clearAll">すべてリセット</button>
+</div>
+
+<h2>📝 YouTubeチャプター生成</h2>
+
+<p class="note">
+曲の開始時間をもとにYouTubeの概要欄に貼り付けるチャプターを生成します。
+</p>
+
+<div id="chapterPreview" class="preview">
+曲を追加するとここに表示されます。
+</div>
+
+<div id="chapterWarning" class="warning"></div>
+
+<button class="full green" id="copyChapters">チャプターをコピー</button>
+<button class="full secondary" id="downloadChapters">TXTで保存</button>
+
+</div>
+
+<script>
+"use strict";
+
+/* =================================
+   基本データ
+================================= */
+
+let songs = [];
+let nextId = 1;
+
+let videoId = "";
+let videoUrl = "";
+
+let player = null;
+let playerReady = false;
+let apiReady = false;
+let apiLoading = false;
+
+let pendingStart = 0;
+let currentSongId = null;
+
+let previewTimerId = null;
+let updateTimerIntervalId = null;
+
+const $ = id => document.getElementById(id);
+
+/* =================================
+   共通処理
+================================= */
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+function setStatus(message){
+ $("status").textContent=message;
+}
+
+function downloadFile(filename,content,type){
+ const blob=new Blob([content],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+
+ a.href=url;
+ a.download=filename;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* =================================
+   時間処理
+================================= */
+
+function parseTime(value){
+ if(value===null || value===undefined ||
+    String(value).trim()===""){
+  return NaN;
+ }
+
+ const s=String(value).trim();
+
+ if(/^\d+(\.\d+)?$/.test(s)){
+  return Number(s);
+ }
+
+ const hms=s.match(
+  /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$/i
+ );
+
+ if(hms && (hms[1] || hms[2] || hms[3])){
+  return Number(hms[1]||0)*3600+
+         Number(hms[2]||0)*60+
+         Number(hms[3]||0);
+ }
+
+ if(/^\d+:\d{1,2}(?::\d{1,2}(?:\.\d+)?)?$/.test(s)){
+  const p=s.split(":").map(Number);
+
+  if(p.length===2){
+   return p[0]*60+p[1];
+  }
+
+  return p[0]*3600+p[1]*60+p[2];
+ }
+
+ return NaN;
+}
+
+function formatTime(seconds,millis=true){
+ seconds=Math.max(0,Number(seconds)||0);
+
+ const whole=Math.floor(seconds);
+ const h=Math.floor(whole/3600);
+ const m=Math.floor((whole%3600)/60);
+ const s=whole%60;
+
+ const base=h>0
+  ?String(h).padStart(2,"0")+":"+
+   String(m).padStart(2,"0")+":"+
+   String(s).padStart(2,"0")
+  :String(m).padStart(2,"0")+":"+
+   String(s).padStart(2,"0");
+
+ if(!millis)return base;
+
+ const ms=Math.floor((seconds-whole)*1000);
+
+ return base+"."+String(ms).padStart(3,"0");
+}
+
+function chapterTime(seconds){
+ seconds=Math.floor(Math.max(0,Number(seconds)||0));
+
+ const h=Math.floor(seconds/3600);
+ const m=Math.floor((seconds%3600)/60);
+ const s=seconds%60;
+
+ if(h>0){
+  return String(h).padStart(2,"0")+":"+
+         String(m).padStart(2,"0")+":"+
+         String(s).padStart(2,"0");
+ }
+
+ return String(m).padStart(2,"0")+":"+
+        String(s).padStart(2,"0");
+}
+
+/* =================================
+   YouTube URL解析
+================================= */
+
+function unwrapRedirect(input){
+ let current=input.trim();
+
+ for(let i=0;i<5;i++){
+  let u;
+
+  try{
+   u=new URL(current);
+  }catch(e){
+   break;
+  }
+
+  const host=u.hostname.toLowerCase();
+
+  const isGoogle=/^(?:www\.)?google\.[a-z.]+$/.test(host);
+
+  if(!isGoogle || !/^\/url\/?$/.test(u.pathname)){
+   break;
+  }
+
+  const target=
+   u.searchParams.get("q") ||
+   u.searchParams.get("url") ||
+   u.searchParams.get("target");
+
+  if(!target)break;
+
+  current=target;
+ }
+
+ return current;
+}
+
+function extractYouTubeInfo(input){
+ const raw=unwrapRedirect(input);
+
+ let u;
+
+ try{
+  u=new URL(raw);
+ }catch(e){
+  throw new Error("URLの形式を確認してください。");
+ }
+
+ if(!["http:","https:"].includes(u.protocol)){
+  throw new Error("HTTPまたはHTTPSのURLを入力してください。");
+ }
+
+ const host=u.hostname.toLowerCase();
+
+ const allowed=[
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+  "www.youtube-nocookie.com",
+  "youtu.be",
+  "www.youtu.be"
+ ];
+
+ if(!allowed.includes(host)){
+  throw new Error("YouTubeのURLではありません。");
+ }
+
+ let id="";
+
+ if(host.includes("youtu.be")){
+  id=u.pathname.split("/").filter(Boolean)[0]||"";
+ }else{
+  const path=u.pathname.split("/").filter(Boolean);
+
+  if(u.pathname==="/watch"){
+   id=u.searchParams.get("v")||"";
+  }else if(["shorts","live","embed","v"].includes(path[0])){
+   id=path[1]||"";
+  }
+ }
+
+ if(!/^[A-Za-z0-9_-]{11}$/.test(id)){
+  throw new Error("動画IDを取得できませんでした。");
+ }
+
+ let start=0;
+
+ const timeValue=
+  u.searchParams.get("t") ??
+  u.searchParams.get("start") ??
+  u.searchParams.get("time_continue");
+
+ if(timeValue!==null){
+  const parsed=parseTime(timeValue);
+
+  if(Number.isFinite(parsed)){
+   start=parsed;
+  }
+ }
+
+ if(start===0 && u.hash){
+  const hash=u.hash.replace(/^#/,"").replace(/^t=/,"");
+  const parsed=parseTime(hash);
+
+  if(Number.isFinite(parsed)){
+   start=parsed;
+  }
+ }
+
+ return {
+  id:id,
+  start:start,
+  url:raw
+ };
+}
+
+/* =================================
+   YouTube API
+================================= */
+
+function loadYouTubeAPI(){
+ if(apiReady){
+  createPlayer(videoId,pendingStart);
+  return;
+ }
+
+ if(apiLoading)return;
+
+ if(window.YT && window.YT.Player){
+  apiReady=true;
+  createPlayer(videoId,pendingStart);
+  return;
+ }
+
+ apiLoading=true;
+
+ window.onYouTubeIframeAPIReady=function(){
+  apiReady=true;
+  apiLoading=false;
+
+  if(videoId){
+   createPlayer(videoId,pendingStart);
+  }
+ };
+
+ const script=document.createElement("script");
+ script.src="https://www.youtube.com/iframe_api";
+ script.async=true;
+
+ script.onerror=function(){
+  apiLoading=false;
+  setStatus("YouTube APIを読み込めませんでした。通信環境を確認してください。");
+ };
+
+ document.head.appendChild(script);
+}
+
+function createPlayer(id,startSeconds){
+ if(!id || !apiReady)return;
+
+ playerReady=false;
+
+ clearInterval(previewTimerId);
+ clearInterval(updateTimerIntervalId);
+
+ if(player){
+  try{
+   player.destroy();
+  }catch(e){}
+  player=null;
+ }
+
+ $("playerWrap").innerHTML='<div id="player"></div>';
+
+ const playerVars={
+  playsinline:1,
+  autoplay:0,
+  rel:0,
+  enablejsapi:1
+ };
+
+ if(location.protocol==="https:" ||
+    location.protocol==="http:"){
+  playerVars.origin=location.origin;
+ }
+
+ player=new YT.Player("player",{
+  width:"100%",
+  height:"100%",
+  videoId:id,
+  playerVars:playerVars,
+
+  events:{
+   onReady:function(event){
+    playerReady=true;
+
+    const iframe=event.target.getIframe();
+
+    if(iframe){
+     iframe.setAttribute(
+      "referrerpolicy",
+      "strict-origin-when-cross-origin"
+     );
+    }
+
+    if(startSeconds>0){
+     event.target.seekTo(startSeconds,true);
+    }
+
+    $("openYoutube").style.display="none";
+
+    setStatus("動画を読み込みました。");
+
+    syncButtons();
+    updateTimerDisplay();
+    startUpdateTimer();
+   },
+
+   onStateChange:function(event){
+    if(event.data===YT.PlayerState.PLAYING){
+     clearInterval(previewTimerId);
+     previewTimerId=null;
+    }
+   },
+
+   onError:function(event){
+    playerReady=false;
+    syncButtons();
+
+    const messages={
+     2:"動画IDまたはパラメータが正しくありません。",
+     5:"HTML5プレイヤーで再生できません。",
+     100:"動画が削除されたか、非公開です。",
+     101:"この動画は埋め込み再生できません。",
+     150:"この動画は埋め込み再生できません。",
+     153:"プレイヤーのリファラー情報を確認できません。"
+    };
+
+    setStatus(
+     "プレイヤーエラー "+event.data+"："+
+     (messages[event.data]||"再生できませんでした。")
+    );
+
+    $("openYoutube").style.display="block";
+   }
+  }
+ });
+}
+
+/* =================================
+   動画読み込み
+================================= */
+
+function loadVideo(){
+ const input=$("youtubeUrl").value.trim();
+
+ if(!input){
+  alert("YouTube URLを入力してください。");
+  return;
+ }
+
+ let info;
+
+ try{
+  info=extractYouTubeInfo(input);
+ }catch(e){
+  alert(e.message);
+  return;
+ }
+
+ videoId=info.id;
+ videoUrl="https://www.youtube.com/watch?v="+videoId;
+ pendingStart=info.start;
+
+ $("openYoutube").style.display="none";
+
+ setStatus("動画を読み込んでいます...");
+
+ syncButtons();
+ loadYouTubeAPI();
+}
+
+function openYouTube(){
+ if(videoId){
+  window.open(videoUrl,"_blank","noopener");
+ }
+}
+
+/* =================================
+   プレイヤー操作
+================================= */
+
+function getCurrentTime(){
+ if(!playerReady || !player)return 0;
+
+ try{
+  return player.getCurrentTime()||0;
+ }catch(e){
+  return 0;
+ }
+}
+
+function getDuration(){
+ if(!playerReady || !player)return 0;
+
+ try{
+  return player.getDuration()||0;
+ }catch(e){
+  return 0;
+ }
+}
+
+function updateTimerDisplay(){
+ if(!playerReady)return;
+
+ $("currentTime").textContent=
+  formatTime(getCurrentTime())+" / "+
+  formatTime(getDuration());
+}
+
+function startUpdateTimer(){
+ clearInterval(updateTimerIntervalId);
+
+ updateTimerIntervalId=setInterval(
+  updateTimerDisplay,
+  200
+ );
+}
+
+function syncButtons(){
+ const ready=playerReady && !!player;
+
+ $("setStart").disabled=!ready || !currentSongId;
+ $("setEnd").disabled=!ready || !currentSongId;
+ $("addSong").disabled=!ready;
+}
+
+function setStart(){
+ const song=songs.find(s=>s.id===currentSongId);
+
+ if(!song){
+  alert("先に曲を追加して選択してください。");
+  return;
+ }
+
+ song.start=getCurrentTime();
+
+ if(song.end<song.start){
+  song.end=song.start;
+ }
+
+ renderSongs();
+}
+
+function setEnd(){
+ const song=songs.find(s=>s.id===currentSongId);
+
+ if(!song){
+  alert("先に曲を追加して選択してください。");
+  return;
+ }
+
+ const now=getCurrentTime();
+
+ if(now<song.start){
+  alert("終了時間は開始時間より後にしてください。");
+  return;
+ }
+
+ song.end=now;
+
+ renderSongs();
+}
+
+/* =================================
+   曲管理
+================================= */
+
+function addSong(){
+ if(!playerReady)return;
+
+ const now=getCurrentTime();
+
+ const song={
+  id:nextId++,
+  title:"新しい曲",
+  start:now,
+  end:now+10,
+  track:songs.length+1,
+  created:Date.now()+nextId
+ };
+
+ songs.push(song);
+ currentSongId=song.id;
+
+ renderSongs();
+}
+
+function updateSong(id,key,value){
+ const song=songs.find(s=>s.id===id);
+
+ if(!song)return;
+
+ if(key==="start" || key==="end"){
+  const n=Number(value);
+
+  if(!Number.isFinite(n) || n<0)return;
+
+  song[key]=n;
+ }else if(key==="track"){
+  song.track=value===""?"":Number(value);
+ }else{
+  song[key]=value;
+ }
+
+ renderSongs();
+}
+
+function deleteSong(id){
+ songs=songs.filter(s=>s.id!==id);
+
+ if(currentSongId===id){
+  currentSongId=songs.length?songs[songs.length-1].id:null;
+ }
+
+ renderSongs();
+}
+
+function getDisplaySongs(){
+ const list=[...songs];
+ const mode=$("sortMode").value;
+
+ if(mode==="start"){
+  list.sort((a,b)=>a.start-b.start);
+ }
+
+ if(mode==="title"){
+  list.sort((a,b)=>a.title.localeCompare(b.title,"ja"));
+ }
+
+ if(mode==="track"){
+  list.sort((a,b)=>
+   (Number(a.track)||0)-(Number(b.track)||0)
+  );
+ }
+
+ if(mode==="created"){
+  list.sort((a,b)=>a.created-b.created);
+ }
+
+ return list;
+}
+
+function renderSongs(){
+ const list=$("songList");
+
+ if(!songs.length){
+  list.innerHTML=
+   '<p class="note">曲はまだ登録されていません。</p>';
+ }else{
+  list.innerHTML=getDisplaySongs().map((s,index)=>`
+   <div class="song">
+
+    <div class="song-title">
+     ${index+1}. ${escapeHTML(s.title)}
+    </div>
+
+    <label>曲名</label>
+    <input value="${escapeHTML(s.title)}"
+     data-id="${s.id}" data-key="title" class="song-input">
+
+    <div class="row">
+     <div>
+      <label>開始秒</label>
+      <input type="number" min="0" step="0.001"
+       value="${s.start}"
+       data-id="${s.id}" data-key="start" class="song-input">
+     </div>
+
+     <div>
+      <label>終了秒</label>
+      <input type="number" min="0" step="0.001"
+       value="${s.end}"
+       data-id="${s.id}" data-key="end" class="song-input">
+     </div>
+    </div>
+
+    <label>トラック番号</label>
+    <input type="number" min="1"
+     value="${escapeHTML(s.track)}"
+     data-id="${s.id}" data-key="track" class="song-input">
+
+    <div class="song-info">
+     開始：${formatTime(s.start)}<br>
+     終了：${formatTime(s.end)}<br>
+     長さ：${formatTime(Math.max(0,s.end-s.start))}
+    </div>
+
+    <div class="song-buttons">
+     <button class="small secondary"
+      data-action="select" data-id="${s.id}">
+      この曲を選択
+     </button>
+
+     <button class="small"
+      data-action="preview" data-id="${s.id}">
+      試聴
+     </button>
+
+     <button class="small light"
+      data-action="jump" data-id="${s.id}">
+      開始位置へ
+     </button>
+
+     <button class="small red"
+      data-action="delete" data-id="${s.id}">
+      削除
+     </button>
+    </div>
+
+   </div>
+  `).join("");
+ }
+
+ syncButtons();
+ updateChapters();
+}
+
+function selectSong(id){
+ currentSongId=id;
+
+ const song=songs.find(s=>s.id===id);
+
+ if(song){
+  setStatus("選択中："+song.title);
+ }
+
+ syncButtons();
+}
+
+function jumpToSong(id){
+ const song=songs.find(s=>s.id===id);
+
+ if(!song || !playerReady)return;
+
+ clearInterval(previewTimerId);
+ previewTimerId=null;
+
+ player.seekTo(song.start,true);
+ player.playVideo();
+}
+
+function previewSong(id){
+ const song=songs.find(s=>s.id===id);
+
+ if(!song || !playerReady)return;
+
+ clearInterval(previewTimerId);
+
+ player.seekTo(song.start,true);
+ player.playVideo();
+
+ previewTimerId=setInterval(()=>{
+  if(getCurrentTime()>=song.end){
+   player.pauseVideo();
+   clearInterval(previewTimerId);
+   previewTimerId=null;
+  }
+ },100);
+}
+
+/* =================================
+   CSV処理
+================================= */
+
+function csvEscape(value){
+ const s=String(value??"");
+ return '"'+s.replace(/"/g,'""')+'"';
+}
+
+function makeCSV(){
+ const rows=[
+  ["動画URL",videoUrl],
+  [],
+  ["曲名","開始秒","終了秒","トラック番号"]
+ ];
+
+ songs.forEach(s=>{
+  rows.push([
+   s.title,
+   s.start,
+   s.end,
+   s.track
+  ]);
+ });
+
+ return "\uFEFF"+
+  rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
+}
+
+function exportCSV(){
+ if(!songs.length){
+  alert("曲がありません。");
+  return;
+ }
+
+ downloadFile(
+  "切り出し設定.csv",
+  makeCSV(),
+  "text/csv;charset=utf-8"
+ );
+}
+
+function downloadTemplate(){
+ const rows=[
+  ["動画URL","https://www.youtube.com/watch?v=XXXXXXXXXXX"],
+  [],
+  ["曲名","開始秒","終了秒","トラック番号"],
+  ["曲名サンプル",0,10,1]
+ ];
+
+ const csv="\uFEFF"+
+  rows.map(r=>r.map(csvEscape).join(",")).join("\r\n");
+
+ downloadFile(
+  "切り出し設定テンプレート.csv",
+  csv,
+  "text/csv;charset=utf-8"
+ );
+}
+
+function parseCSV(text){
+ const rows=[];
+ let row=[];
+ let field="";
+ let quoted=false;
+
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+
+  if(quoted){
+   if(c==='"' && text[i+1]==='"'){
+    field+='"';
+    i++;
+   }else if(c==='"'){
+    quoted=false;
+   }else{
+    field+=c;
+   }
+  }else{
+   if(c==='"'){
+    quoted=true;
+   }else if(c===","){
+    row.push(field);
+    field="";
+   }else if(c==="\n"){
+    row.push(field);
+    rows.push(row);
+    row=[];
+    field="";
+   }else if(c!=="\r"){
+    field+=c;
+   }
+  }
+ }
+
+ row.push(field);
+
+ if(row.some(v=>v!=="")){
+  rows.push(row);
+ }
+
+ return rows;
+}
+
+function importCSV(event){
+ const file=event.target.files[0];
+
+ if(!file)return;
+
+ const reader=new FileReader();
+
+ reader.onload=function(){
+  try{
+   const text=String(reader.result).replace(/^\uFEFF/,"");
+   const rows=parseCSV(text);
+
+   let importedUrl="";
+
+   for(const row of rows){
+    if(row[0]==="動画URL"){
+     importedUrl=row[1]||"";
+     break;
+    }
+   }
+
+   const headerIndex=rows.findIndex(row=>
+    row[0]==="曲名" &&
+    row[1]==="開始秒"
+   );
+
+   if(headerIndex<0){
+    throw new Error("CSVの見出し行が見つかりません。");
+   }
+
+   const newSongs=[];
+
+   for(let i=headerIndex+1;i<rows.length;i++){
+    const r=rows[i];
+
+    if(!r[0])continue;
+
+    const start=parseTime(r[1]);
+    const end=parseTime(r[2]);
+
+    if(!Number.isFinite(start) ||
+       !Number.isFinite(end)){
+     continue;
+    }
+
+    newSongs.push({
+     id:nextId++,
+     title:r[0],
+     start:start,
+     end:end,
+     track:r[3]||newSongs.length+1,
+     created:Date.now()+nextId
+    });
+   }
+
+   if(!newSongs.length){
+    throw new Error("読み込める曲データがありません。");
+   }
+
+   songs=newSongs;
+   currentSongId=songs[0].id;
+
+   if(importedUrl){
+    $("youtubeUrl").value=importedUrl;
+
+    try{
+     const info=extractYouTubeInfo(importedUrl);
+
+     videoId=info.id;
+     videoUrl="https://www.youtube.com/watch?v="+videoId;
+     pendingStart=info.start;
+
+     $("openYoutube").style.display="none";
+
+     setStatus("CSVから動画URLを読み込みました。");
+
+     loadYouTubeAPI();
+    }catch(e){
+     console.warn("動画URLを読み込めませんでした:",e);
+    }
+   }
+
+   renderSongs();
+
+   alert(newSongs.length+"曲を読み込みました。");
+
+  }catch(e){
+   alert("CSV読み込みエラー："+e.message);
+  }
+
+  event.target.value="";
+ };
+
+ reader.onerror=function(){
+  alert("CSVファイルを読み込めませんでした。");
+  event.target.value="";
+ };
+
+ reader.readAsText(file,"UTF-8");
+}
+
+/* =================================
+   チャプター生成
+================================= */
+
+function makeChapterText(){
+ const sorted=[...songs].sort((a,b)=>a.start-b.start);
+
+ return sorted.map(s=>
+  chapterTime(s.start)+" "+s.title
+ ).join("\n");
+}
+
+function updateChapters(){
+ if(!songs.length){
+  $("chapterPreview").textContent=
+   "曲を追加するとここに表示されます。";
+
+  $("chapterWarning").textContent="";
+  return;
+ }
+
+ const sorted=[...songs].sort((a,b)=>a.start-b.start);
+
+ $("chapterPreview").textContent=makeChapterText();
+
+ const warnings=[];
+
+ if(sorted[0].start>0){
+  warnings.push("最初のチャプターが00:00ではありません。");
+ }
+
+ for(let i=1;i<sorted.length;i++){
+  if(sorted[i].start-sorted[i-1].start<10){
+   warnings.push("チャプター間隔が10秒未満の箇所があります。");
+   break;
+  }
+ }
+
+ $("chapterWarning").textContent=warnings.join("\n");
+}
+
+async function copyChapters(){
+ if(!songs.length){
+  alert("曲がありません。");
+  return;
+ }
+
+ const text=makeChapterText();
+
+ try{
+  await navigator.clipboard.writeText(text);
+  alert("チャプターをコピーしました。");
+ }catch(e){
+  downloadChapters();
+  alert("コピーできなかったため、TXTファイルを保存しました。");
+ }
+}
+
+function downloadChapters(){
+ if(!songs.length){
+  alert("曲がありません。");
+  return;
+ }
+
+ downloadFile(
+  "YouTubeチャプター.txt",
+  makeChapterText(),
+  "text/plain;charset=utf-8"
+ );
+}
+
+/* =================================
+   リセット
+================================= */
+
+function resetSongs(){
+ if(!confirm("曲一覧をすべて削除しますか？"))return;
+
+ songs=[];
+ currentSongId=null;
+
+ renderSongs();
+}
+
+function clearAll(){
+ if(!confirm("動画情報と曲一覧をすべてリセットしますか？"))return;
+
+ songs=[];
+ nextId=1;
+
+ videoId="";
+ videoUrl="";
+ pendingStart=0;
+ currentSongId=null;
+ playerReady=false;
+
+ clearInterval(previewTimerId);
+ clearInterval(updateTimerIntervalId);
+
+ previewTimerId=null;
+ updateTimerIntervalId=null;
+
+ if(player){
+  try{
+   player.destroy();
+  }catch(e){}
+  player=null;
+ }
+
+ $("playerWrap").innerHTML='<div id="player"></div>';
+ $("youtubeUrl").value="";
+ $("currentTime").textContent="00:00.000 / 00:00.000";
+ $("openYoutube").style.display="none";
+
+ setStatus("動画を読み込んでください。");
+
+ renderSongs();
+ syncButtons();
+}
+
+/* =================================
+   イベント設定
+================================= */
+
+$("loadButton").addEventListener("click",loadVideo);
+$("openYoutube").addEventListener("click",openYouTube);
+
+$("setStart").addEventListener("click",setStart);
+$("setEnd").addEventListener("click",setEnd);
+$("addSong").addEventListener("click",addSong);
+
+$("templateButton").addEventListener("click",downloadTemplate);
+$("exportButton").addEventListener("click",exportCSV);
+
+$("csvFile").addEventListener("change",importCSV);
+
+$("sortMode").addEventListener("change",renderSongs);
+
+$("resetSongs").addEventListener("click",resetSongs);
+$("clearAll").addEventListener("click",clearAll);
+
+$("copyChapters").addEventListener("click",copyChapters);
+$("downloadChapters").addEventListener("click",downloadChapters);
+
+$("songList").addEventListener("change",function(event){
+ const input=event.target.closest(".song-input");
+
+ if(!input)return;
+
+ updateSong(
+  Number(input.dataset.id),
+  input.dataset.key,
+  input.value
+ );
+});
+
+$("songList").addEventListener("click",function(event){
+ const button=event.target.closest("button[data-action]");
+
+ if(!button)return;
+
+ const id=Number(button.dataset.id);
+ const action=button.dataset.action;
+
+ if(action==="select")selectSong(id);
+ if(action==="preview")previewSong(id);
+ if(action==="jump")jumpToSong(id);
+ if(action==="delete")deleteSong(id);
+});
+
+/* =================================
+   初期化
+================================= */
+
+renderSongs();
+syncButtons();
+
+</script>
+</body>
+</html>
